@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import {
   AlertCircle,
   Check,
@@ -6,13 +7,18 @@ import {
   Download,
   FileSpreadsheet,
   History,
+  LogOut,
   Plus,
   ShieldCheck,
+  Sparkles,
   Wand2,
+  X,
 } from 'lucide-react';
 import type {
+  AccountStatus,
   GeneratedCampaignOutput,
   PersonaOption,
+  PlanType,
   PlatformFocus,
   SavedCampaign,
   TargetCampaign,
@@ -20,6 +26,21 @@ import type {
 import { DEFAULT_PERSONAS } from './data/presets';
 import { countWords, estimateReadingSeconds } from './utils/textAudit';
 import { downloadCampaignCsv, downloadCampaignJson } from './utils/csvExport';
+import {
+  fetchUserSubscription,
+  formatValidUntilShort,
+  isSubscriptionActive,
+  supabase,
+} from './lib/supabase';
+import {
+  buildGenerateCampaignPayload,
+  buildRegeneratePersonaPayload,
+  extractEdgePayloadAndStatus,
+  inspectEdgeFunctionError,
+  normalizeGeneratedCampaigns,
+  normalizeTargetCampaign,
+  type GenerateScriptEdgeBody,
+} from './utils/aiScriptPrompt';
 import { ProductBriefForm } from './components/ProductBriefForm';
 import { EmptyWorkspace } from './components/EmptyWorkspace';
 import { PersonaCard } from './components/PersonaCard';
@@ -29,18 +50,41 @@ import { TeleprompterModal } from './components/TeleprompterModal';
 import { HistoryView } from './components/HistoryView';
 import { GuidelinesView } from './components/GuidelinesView';
 import { LandingPage } from './components/LandingPage';
+import { AuthModal } from './components/AuthModal';
+import { UpgradeModal } from './components/UpgradeModal';
 
 type AppView = 'landing' | 'workspace';
 type TopSection = 'generator' | 'history' | 'guidelines';
 type WorkspaceTab = 'cards' | 'matrix' | 'json';
 
 const STORAGE_KEY = 'karyaafiliasi_campaigns_v2';
+const POST_AUTH_ACTION_KEY = 'ka_post_auth_action';
+const FRIENDLY_BUSY_ERROR = 'Server AI sedang padat, silakan klik tombol Generate sekali lagi.';
+
+class QuotaExhaustedError extends Error {
+  constructor() {
+    super('QUOTA_EXHAUSTED');
+    this.name = 'QuotaExhaustedError';
+  }
+}
 
 export default function App() {
   const [appView, setAppView] = useState<AppView>('landing');
   const [activeSection, setActiveSection] = useState<TopSection>('generator');
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('cards');
   const [selectedAudienceFilter, setSelectedAudienceFilter] = useState<string>('ALL');
+
+  const [session, setSession] = useState<Session | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeInitialPlan, setUpgradeInitialPlan] = useState<PlanType>('30_days');
+  const [upgradeReasonQuota, setUpgradeReasonQuota] = useState(false);
+  const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
+  const [accountStatus, setAccountStatus] = useState<AccountStatus>({
+    free_tokens_left: 3,
+    valid_until: null,
+    plan_type: 'free',
+  });
 
   const [productName, setProductName] = useState('');
   const [productDetails, setProductDetails] = useState('');
@@ -80,6 +124,74 @@ export default function App() {
     }
   }, [savedCampaigns]);
 
+  const refreshSubscription = useCallback(async (userId: string) => {
+    const status = await fetchUserSubscription(userId);
+    setAccountStatus(status);
+  }, []);
+
+  const applyPostAuthAction = useCallback((activeSession: Session | null) => {
+    if (!activeSession) return;
+    let pendingAction: string | null = null;
+    try {
+      pendingAction = sessionStorage.getItem(POST_AUTH_ACTION_KEY);
+      if (pendingAction) {
+        sessionStorage.removeItem(POST_AUTH_ACTION_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (pendingAction === 'workspace') {
+      setShowAuthModal(false);
+      setActiveSection('generator');
+      setAppView('workspace');
+    } else if (pendingAction === 'upgrade_15_days' || pendingAction === 'upgrade_30_days') {
+      setShowAuthModal(false);
+      setActiveSection('generator');
+      setAppView('workspace');
+      setUpgradeInitialPlan(pendingAction === 'upgrade_15_days' ? '15_days' : '30_days');
+      setUpgradeReasonQuota(false);
+      setShowUpgradeModal(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      const initialSession = data.session ?? null;
+      setSession(initialSession);
+      if (initialSession) {
+        applyPostAuthAction(initialSession);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+      setSession(nextSession);
+      if (event === 'SIGNED_IN' && nextSession) {
+        applyPostAuthAction(nextSession);
+      }
+      if (event === 'SIGNED_OUT') {
+        setAccountStatus({ free_tokens_left: 3, valid_until: null, plan_type: 'free' });
+        setShowUpgradeModal(false);
+        setAppView('landing');
+      }
+    });
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [applyPostAuthAction]);
+
+  useEffect(() => {
+    if (session?.user?.id) {
+      refreshSubscription(session.user.id);
+    }
+  }, [session?.user?.id, refreshSubscription]);
+
   const activeCampaignGroup = result?.[0] ?? null;
   const targetCampaigns = activeCampaignGroup?.campaigns_by_target ?? [];
 
@@ -117,8 +229,57 @@ export default function App() {
     setActiveSection('generator');
   };
 
+  const invokeGenerateEdgeWithRetry = async <T,>(
+    payload: GenerateScriptEdgeBody
+  ): Promise<T> => {
+    const maxRetries = 3;
+    let lastError: unknown = null;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const { data, error } = await supabase.functions.invoke('generate-script', {
+        body: payload,
+      });
+
+      if (!error && data) {
+        const extracted = extractEdgePayloadAndStatus<T>(data);
+        if (extracted.accountStatus) {
+          setAccountStatus(extracted.accountStatus);
+        } else if (session?.user?.id) {
+          refreshSubscription(session.user.id);
+        }
+        return extracted.payload;
+      }
+
+      const inspected = await inspectEdgeFunctionError(error, data);
+      if (inspected.isQuotaExhausted) {
+        throw new QuotaExhaustedError();
+      }
+
+      lastError = error;
+      if (attempt < maxRetries && inspected.isTransient) {
+        const delayMs = 2000 * Math.pow(2, attempt);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+
+      throw new Error(FRIENDLY_BUSY_ERROR);
+    }
+
+    throw lastError instanceof Error ? lastError : new Error(FRIENDLY_BUSY_ERROR);
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!session) {
+      try {
+        sessionStorage.setItem(POST_AUTH_ACTION_KEY, 'workspace');
+      } catch {
+        // Ignore storage errors
+      }
+      setShowAuthModal(true);
+      return;
+    }
+
     setErrorMessage(null);
     setIsGenerating(true);
     setActiveSection('generator');
@@ -140,37 +301,19 @@ export default function App() {
     const autoSelectTargets = isAutoTarget || chosenPersonas.length === 0;
 
     try {
-      const response = await fetch('/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productName,
-          productDetails,
-          platformFocus,
-          personas: autoSelectTargets ? [] : chosenPersonas,
-          autoSelectTargets,
-          productImage: productImage
-            ? { mimeType: productImage.mimeType, data: productImage.data }
-            : undefined,
-        }),
+      const edgeBody = buildGenerateCampaignPayload({
+        productName,
+        productDetails,
+        platformFocus,
+        personas: autoSelectTargets ? [] : chosenPersonas,
+        autoSelectTargets,
+        productImage: productImage
+          ? { mimeType: productImage.mimeType, data: productImage.data }
+          : undefined,
       });
 
-      const rawText = await response.text();
-      let data: unknown = null;
-      try {
-        data = rawText ? JSON.parse(rawText) : null;
-      } catch {
-        throw new Error('Server AI sedang padat, silakan klik tombol Generate sekali lagi.');
-      }
-
-      if (!response.ok) {
-        const errObj = data as { error?: string } | null;
-        throw new Error(
-          errObj?.error || 'Server AI sedang padat, silakan klik tombol Generate sekali lagi.'
-        );
-      }
-
-      const generated = data as GeneratedCampaignOutput;
+      const rawResult = await invokeGenerateEdgeWithRetry<unknown>(edgeBody);
+      const generated = normalizeGeneratedCampaigns(rawResult);
       setResult(generated);
       setWorkspaceTab('cards');
       setSelectedAudienceFilter('ALL');
@@ -193,14 +336,17 @@ export default function App() {
       };
       setSavedCampaigns((prev) => [entry, ...prev].slice(0, 20));
     } catch (err) {
+      if (err instanceof QuotaExhaustedError) {
+        setAccountStatus((prev) => ({ ...prev, free_tokens_left: 0 }));
+        setUpgradeReasonQuota(true);
+        setUpgradeInitialPlan('30_days');
+        setShowUpgradeModal(true);
+        return;
+      }
       const msg = err instanceof Error ? err.message : '';
       const isTechnical =
         !msg || msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('json');
-      setErrorMessage(
-        isTechnical
-          ? 'Server AI sedang padat, silakan klik tombol Generate sekali lagi.'
-          : msg
-      );
+      setErrorMessage(isTechnical ? FRIENDLY_BUSY_ERROR : msg);
     } finally {
       setIsGenerating(false);
     }
@@ -208,6 +354,11 @@ export default function App() {
 
   const handleRegeneratePersona = async (index: number) => {
     if (!activeCampaignGroup) return;
+    if (!session) {
+      setShowAuthModal(true);
+      return;
+    }
+
     const target = activeCampaignGroup.campaigns_by_target[index];
     if (!target) return;
 
@@ -228,38 +379,21 @@ export default function App() {
     setErrorMessage(null);
 
     try {
-      const response = await fetch('/api/regenerate-persona', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productName: productName || activeCampaignGroup.product_summary.product_name,
-          productDetails:
-            productDetails || activeCampaignGroup.product_summary.core_selling_point,
-          platformFocus,
-          persona: matchedPersona,
-          existingHooks,
-          productImage: productImage
-            ? { mimeType: productImage.mimeType, data: productImage.data }
-            : undefined,
-        }),
+      const edgeBody = buildRegeneratePersonaPayload({
+        productName: productName || activeCampaignGroup.product_summary.product_name,
+        productDetails:
+          productDetails || activeCampaignGroup.product_summary.core_selling_point,
+        platformFocus,
+        persona: matchedPersona,
+        existingHooks,
+        productImage: productImage
+          ? { mimeType: productImage.mimeType, data: productImage.data }
+          : undefined,
       });
 
-      const rawText = await response.text();
-      let data: unknown = null;
-      try {
-        data = rawText ? JSON.parse(rawText) : null;
-      } catch {
-        throw new Error('Server AI sedang padat, silakan klik tombol Generate sekali lagi.');
-      }
+      const rawTarget = await invokeGenerateEdgeWithRetry<TargetCampaign>(edgeBody);
+      const updatedTarget = normalizeTargetCampaign(rawTarget);
 
-      if (!response.ok) {
-        const errObj = data as { error?: string } | null;
-        throw new Error(
-          errObj?.error || 'Server AI sedang padat, silakan klik tombol Generate sekali lagi.'
-        );
-      }
-
-      const updatedTarget = data as TargetCampaign;
       setResult((prev) => {
         if (!prev || !prev[0]) return prev;
         const nextList = prev[0].campaigns_by_target.map((item, idx) =>
@@ -268,14 +402,17 @@ export default function App() {
         return [{ ...prev[0], campaigns_by_target: nextList }, ...prev.slice(1)];
       });
     } catch (err) {
+      if (err instanceof QuotaExhaustedError) {
+        setAccountStatus((prev) => ({ ...prev, free_tokens_left: 0 }));
+        setUpgradeReasonQuota(true);
+        setUpgradeInitialPlan('30_days');
+        setShowUpgradeModal(true);
+        return;
+      }
       const msg = err instanceof Error ? err.message : '';
       const isTechnical =
         !msg || msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('json');
-      setErrorMessage(
-        isTechnical
-          ? 'Server AI sedang padat, silakan klik tombol Generate sekali lagi.'
-          : msg
-      );
+      setErrorMessage(isTechnical ? FRIENDLY_BUSY_ERROR : msg);
     } finally {
       setRegeneratingIndex(null);
     }
@@ -360,9 +497,36 @@ export default function App() {
           .map((item, idx) => ({ item, idx }))
           .filter(({ item }) => item.target_audience === selectedAudienceFilter);
 
-  const handleOpenWorkspace = () => {
+  const handleRequestOpenWorkspace = () => {
+    if (!session) {
+      try {
+        sessionStorage.setItem(POST_AUTH_ACTION_KEY, 'workspace');
+      } catch {
+        // Ignore storage errors
+      }
+      setShowAuthModal(true);
+      return;
+    }
     setActiveSection('generator');
     setAppView('workspace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRequestSelectPlan = (plan: PlanType) => {
+    if (!session) {
+      try {
+        sessionStorage.setItem(POST_AUTH_ACTION_KEY, `upgrade_${plan}`);
+      } catch {
+        // Ignore storage errors
+      }
+      setShowAuthModal(true);
+      return;
+    }
+    setUpgradeInitialPlan(plan);
+    setUpgradeReasonQuota(false);
+    setActiveSection('generator');
+    setAppView('workspace');
+    setShowUpgradeModal(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -371,8 +535,66 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSignOut = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore network errors on signOut
+    }
+    setSession(null);
+    setSubscriptionNotice(null);
+    setShowUpgradeModal(false);
+    setAppView('landing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenUpgradeFromHeader = () => {
+    setUpgradeInitialPlan('30_days');
+    setUpgradeReasonQuota(false);
+    setShowUpgradeModal(true);
+  };
+
+  const handleSubscriptionActivated = (nextStatus: AccountStatus | null, message: string) => {
+    if (nextStatus) {
+      setAccountStatus(nextStatus);
+    }
+    if (session?.user?.id) {
+      refreshSubscription(session.user.id);
+    }
+    setSubscriptionNotice(message);
+  };
+
+  const isPaidActive = isSubscriptionActive(accountStatus.valid_until);
+  const statusPill = isPaidActive ? (
+    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50/90 border border-amber-200/80 text-xs font-semibold text-amber-900 whitespace-nowrap shrink-0 shadow-xs">
+      <span>👑 Paket Aktif (s/d {formatValidUntilShort(accountStatus.valid_until!)})</span>
+    </span>
+  ) : (
+    <div className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-white/85 border border-slate-200/80 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 shadow-xs">
+      <span className="tabular-nums">⚡ Sisa Uji Coba: {accountStatus.free_tokens_left}x</span>
+      <button
+        type="button"
+        onClick={handleOpenUpgradeFromHeader}
+        className="px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200/80 text-amber-900 text-[11px] font-bold transition-colors cursor-pointer active:scale-[0.98]"
+      >
+        + Upgrade
+      </button>
+    </div>
+  );
+
   if (appView === 'landing') {
-    return <LandingPage onOpenWorkspace={handleOpenWorkspace} />;
+    return (
+      <>
+        <LandingPage
+          onOpenWorkspace={handleRequestOpenWorkspace}
+          onSelectPlan={handleRequestSelectPlan}
+        />
+        <AuthModal
+          isOpen={showAuthModal}
+          onClose={() => setShowAuthModal(false)}
+        />
+      </>
+    );
   }
 
   return (
@@ -387,11 +609,11 @@ export default function App() {
         <div className="absolute -bottom-32 left-1/3 w-[380px] h-[380px] rounded-full bg-stone-200/40 blur-3xl" />
       </div>
 
-      {/* Top Bar Contract (3 zones separated by gap-8) */}
+      {/* Top Bar Header */}
       <header className="sticky top-0 z-30 bg-white/75 backdrop-blur-2xl border-b border-white/80 shadow-[0_1px_16px_rgba(15,23,42,0.04)]">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Back to Landing + Wordmark */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={handleGoLanding}
@@ -403,7 +625,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveSection('generator')}
-              className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+              className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
             >
               KaryaAfiliasi
             </button>
@@ -446,22 +668,59 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: 1 Primary Action */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Subscription Pill + Primary Action + Keluar */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden lg:flex items-center">{statusPill}</div>
             <button
               type="button"
               onClick={handleNewCampaign}
-              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#111827] hover:bg-slate-800 active:scale-[0.98] rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[38px] text-xs font-semibold text-white bg-[#111827] hover:bg-slate-800 active:scale-[0.98] rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Kampanye Baru</span>
+              <span className="hidden sm:inline">Kampanye Baru</span>
+              <span className="sm:hidden">Baru</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Keluar dari akun"
+              className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white/80 hover:bg-white border border-slate-200/80 active:scale-[0.98] rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Keluar</span>
             </button>
           </div>
+        </div>
+
+        {/* Compact Status Pill Row for Mobile/Tablet Header */}
+        <div className="lg:hidden max-w-[1400px] mx-auto px-4 sm:px-6 pb-2.5 pt-0.5 flex items-center justify-between gap-2">
+          {statusPill}
+          {session?.user?.email && (
+            <span className="text-[11px] text-slate-500 truncate max-w-[160px]">
+              {session.user.email}
+            </span>
+          )}
         </div>
       </header>
 
       {/* Main Content (pb-28 on mobile to clear floating bottom nav) */}
       <main className="relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:py-8">
+        {subscriptionNotice && (
+          <div className="mb-5 bg-emerald-50/90 backdrop-blur-xl border border-emerald-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium text-emerald-950 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>{subscriptionNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubscriptionNotice(null)}
+              aria-label="Tutup pemberitahuan paket"
+              className="p-1 text-emerald-700 hover:text-emerald-950 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         {activeSection === 'history' && (
           <div className="max-w-4xl mx-auto">
             <HistoryView
@@ -769,6 +1028,19 @@ export default function App() {
       <TeleprompterModal
         campaign={teleprompterCampaign}
         onClose={() => setTeleprompterCampaign(null)}
+      />
+
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+      />
+
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        initialPlan={upgradeInitialPlan}
+        reasonQuotaExhausted={upgradeReasonQuota}
+        onClose={() => setShowUpgradeModal(false)}
+        onActivated={handleSubscriptionActivated}
       />
     </div>
   );

@@ -6,13 +6,13 @@ import {
   Copy,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Video,
-  X,
 } from 'lucide-react';
+import type { PlanType } from '../types';
 
 interface LandingPageProps {
   onOpenWorkspace: () => void;
+  onSelectPlan: (plan: PlanType) => void;
 }
 
 interface MiniDemoItem {
@@ -164,11 +164,10 @@ const FAQ_ITEMS = [
   },
 ];
 
-export function LandingPage({ onOpenWorkspace }: LandingPageProps) {
+export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps) {
   const [selectedDemoId, setSelectedDemoId] = useState<string>(MINI_DEMO_ITEMS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
 
   const activeDemo =
     MINI_DEMO_ITEMS.find((item) => item.id === selectedDemoId) || MINI_DEMO_ITEMS[0];
@@ -188,7 +187,7 @@ export function LandingPage({ onOpenWorkspace }: LandingPageProps) {
       onOpenWorkspace();
       return;
     }
-    setSelectedPlan(plan);
+    onSelectPlan(plan.id === '15-days' ? '15_days' : '30_days');
   };
 
   return (
@@ -586,70 +585,6 @@ export function LandingPage({ onOpenWorkspace }: LandingPageProps) {
           <span>© {new Date().getFullYear()} KaryaAfiliasi. Asisten Konten Kreator Lokal.</span>
         </div>
       </footer>
-
-      {/* Modal Konfirmasi Paket */}
-      {selectedPlan && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="plan-modal-title"
-          className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div className="w-full max-w-md bg-white/95 backdrop-blur-2xl border border-white rounded-3xl p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="inline-flex items-center gap-2 text-amber-800 bg-amber-100/80 px-3 py-1 rounded-full text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Konfirmasi Pilihan Paket</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPlan(null)}
-                aria-label="Tutup konfirmasi paket"
-                className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <h3 id="plan-modal-title" className="text-xl font-bold text-slate-900 mt-4">
-              {selectedPlan.name} — {selectedPlan.price}
-            </h3>
-            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-              Selama masa pratinjau, kamu dapat langsung mencoba seluruh fitur pembuatan skrip,
-              unggah foto produk, dan Teleprompter Studio secara gratis di dalam aplikasi.
-            </p>
-
-            <ul className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col gap-2">
-              {selectedPlan.features.map((feat) => (
-                <li key={feat} className="flex items-center gap-2 text-xs font-medium text-slate-800">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>{feat}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedPlan(null);
-                  onOpenWorkspace();
-                }}
-                className="flex-1 min-h-[48px] px-4 text-sm font-semibold text-white bg-[#111827] hover:bg-slate-800 active:scale-[0.98] rounded-2xl transition-all cursor-pointer"
-              >
-                Masuk &amp; Coba Sekarang →
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedPlan(null)}
-                className="min-h-[48px] px-4 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-2xl transition-all cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

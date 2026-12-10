@@ -88,3 +88,12 @@ export interface RegeneratePersonaRequest {
     data: string;
   };
 }
+
+export type PlanType = '15_days' | '30_days';
+
+export interface AccountStatus {
+  free_tokens_left: number;
+  valid_until: string | null;
+  plan_type?: string | null;
+}
+
