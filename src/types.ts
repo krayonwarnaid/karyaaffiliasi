@@ -1,0 +1,90 @@
+export type PlatformFocus =
+  | 'Semua Platform'
+  | 'TikTok Shop'
+  | 'Shopee Video'
+  | 'Instagram Reels'
+  | 'YouTube Shorts';
+
+export interface PersonaOption {
+  id: string;
+  name: string;
+  pronounHint: string;
+  description: string;
+}
+
+export type HookType =
+  | 'Problem-Agitate (Curhat Masalah)'
+  | 'FOMO / Racun Halus'
+  | 'Promo / Urgensi';
+
+export interface HookVariant {
+  type: HookType;
+  text: string;
+}
+
+export interface VideoScriptData {
+  estimated_duration_sec: number;
+  visual_direction: string;
+  on_screen_text: string;
+  spoken_narration_full: string;
+  teleprompter_lines: string[];
+}
+
+export interface PlatformCaptions {
+  tiktok_shopee: string;
+  instagram_reels: string;
+}
+
+export interface TargetCampaign {
+  target_audience: string;
+  pain_point_angle: string;
+  hooks: HookVariant[];
+  video_script: VideoScriptData;
+  captions: PlatformCaptions;
+  pinned_comments: string[];
+}
+
+export interface ProductSummaryData {
+  product_name: string;
+  core_selling_point: string;
+}
+
+export interface CampaignOutputItem {
+  product_summary: ProductSummaryData;
+  campaigns_by_target: TargetCampaign[];
+}
+
+export type GeneratedCampaignOutput = CampaignOutputItem[];
+
+export interface SavedCampaign {
+  id: string;
+  createdAt: string;
+  productName: string;
+  productDetails: string;
+  platformFocus: PlatformFocus;
+  result: GeneratedCampaignOutput;
+}
+
+export interface GenerateCampaignRequest {
+  productName: string;
+  productDetails: string;
+  platformFocus: PlatformFocus;
+  personas: PersonaOption[];
+  autoSelectTargets?: boolean;
+  productImage?: {
+    mimeType: string;
+    data: string;
+  };
+}
+
+export interface RegeneratePersonaRequest {
+  productName: string;
+  productDetails: string;
+  platformFocus: PlatformFocus;
+  persona: PersonaOption;
+  existingHooks: string[];
+  productImage?: {
+    mimeType: string;
+    data: string;
+  };
+}
