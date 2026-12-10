@@ -52,6 +52,7 @@ import { GuidelinesView } from './components/GuidelinesView';
 import { LandingPage } from './components/LandingPage';
 import { AuthModal } from './components/AuthModal';
 import { UpgradeModal } from './components/UpgradeModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 type AppView = 'landing' | 'workspace';
 type TopSection = 'generator' | 'history' | 'guidelines';
@@ -359,30 +360,31 @@ export default function App() {
       return;
     }
 
-    const target = activeCampaignGroup.campaigns_by_target[index];
+    const target = activeCampaignGroup?.campaigns_by_target?.[index];
     if (!target) return;
 
     const matchedPersona = availablePersonas.find(
-      (p) => p.name.toLowerCase() === target.target_audience.toLowerCase()
+      (p) => p.name.toLowerCase() === (target?.target_audience || '').toLowerCase()
     ) || {
       id: `target-${index}`,
-      name: target.target_audience,
+      name: target?.target_audience || 'Target Pembeli',
       pronounHint: 'sesuaikan secara alami dengan usia, sapaan, dan karakter segmen ini',
-      description: target.pain_point_angle,
+      description: target?.pain_point_angle || '',
     };
 
-    const existingHooks = activeCampaignGroup.campaigns_by_target
+    const existingHooks = (activeCampaignGroup?.campaigns_by_target || [])
       .filter((_, idx) => idx !== index)
-      .flatMap((c) => c.hooks.map((h) => h.text));
+      .flatMap((c) => (c?.hooks || []).map((h) => h?.text || '').filter(Boolean));
 
     setRegeneratingIndex(index);
     setErrorMessage(null);
 
     try {
       const edgeBody = buildRegeneratePersonaPayload({
-        productName: productName || activeCampaignGroup.product_summary.product_name,
+        productName:
+          productName || activeCampaignGroup?.product_summary?.product_name || 'Produk Pilihan',
         productDetails:
-          productDetails || activeCampaignGroup.product_summary.core_selling_point,
+          productDetails || activeCampaignGroup?.product_summary?.core_selling_point || '',
         platformFocus,
         persona: matchedPersona,
         existingHooks,
@@ -391,12 +393,21 @@ export default function App() {
           : undefined,
       });
 
-      const rawTarget = await invokeGenerateEdgeWithRetry<TargetCampaign>(edgeBody);
-      const updatedTarget = normalizeTargetCampaign(rawTarget);
+      const rawTarget = await invokeGenerateEdgeWithRetry<unknown>(edgeBody);
+      const unwrappedTarget = Array.isArray(rawTarget)
+        ? (rawTarget[0] as Record<string, unknown>)?.campaigns_by_target
+          ? ((rawTarget[0] as { campaigns_by_target?: unknown[] }).campaigns_by_target?.[0] ??
+            rawTarget[0])
+          : rawTarget[0]
+        : (rawTarget as Record<string, unknown>)?.campaigns_by_target
+          ? ((rawTarget as { campaigns_by_target?: unknown[] }).campaigns_by_target?.[0] ??
+            rawTarget)
+          : rawTarget;
+      const updatedTarget = normalizeTargetCampaign(unwrappedTarget);
 
       setResult((prev) => {
         if (!prev || !prev[0]) return prev;
-        const nextList = prev[0].campaigns_by_target.map((item, idx) =>
+        const nextList = (prev[0].campaigns_by_target || []).map((item, idx) =>
           idx === index ? updatedTarget : item
         );
         return [{ ...prev[0], campaigns_by_target: nextList }, ...prev.slice(1)];
@@ -421,13 +432,13 @@ export default function App() {
   const handleApplyHookToScript = (index: number, hookText: string) => {
     setResult((prev) => {
       if (!prev || !prev[0]) return prev;
-      const nextList = prev[0].campaigns_by_target.map((item, idx) => {
+      const nextList = (prev[0].campaigns_by_target || []).map((item, idx) => {
         if (idx !== index) return item;
-        const lines = [...item.video_script.teleprompter_lines];
+        const lines = [...(item?.video_script?.teleprompter_lines || [])];
         const oldLine1 = lines[0] || '';
         lines[0] = hookText;
 
-        const narration = item.video_script.spoken_narration_full || '';
+        const narration = item?.video_script?.spoken_narration_full || '';
         const updatedNarration =
           oldLine1 && narration.startsWith(oldLine1)
             ? `${hookText}${narration.slice(oldLine1.length)}`
@@ -437,7 +448,10 @@ export default function App() {
         return {
           ...item,
           video_script: {
-            ...item.video_script,
+            ...(item?.video_script || {
+              visual_direction: '',
+              on_screen_text: '',
+            }),
             spoken_narration_full: updatedNarration,
             teleprompter_lines: lines,
             estimated_duration_sec: estimateReadingSeconds(words),
@@ -450,18 +464,18 @@ export default function App() {
 
   const handleCopyAllScripts = async () => {
     if (!activeCampaignGroup) return;
-    const text = activeCampaignGroup.campaigns_by_target
+    const text = (activeCampaignGroup.campaigns_by_target || [])
       .map((item, index) =>
         [
-          `=== ${index + 1}. ${item.target_audience.toUpperCase()} ===`,
-          `Pain Point: ${item.pain_point_angle}`,
-          `Teks Layar: ${item.video_script.on_screen_text}`,
-          `Naskah Utuh: ${item.video_script.spoken_narration_full}`,
-          `Visual: ${item.video_script.visual_direction}`,
-          `Caption TikTok/Shopee: ${item.captions.tiktok_shopee}`,
-          `Caption IG Reels: ${item.captions.instagram_reels}`,
-          `Pinned Comment 1: ${item.pinned_comments[0] || ''}`,
-          `Pinned Comment 2: ${item.pinned_comments[1] || ''}`,
+          `=== ${index + 1}. ${(item?.target_audience || 'Target Pembeli').toUpperCase()} ===`,
+          `Pain Point: ${item?.pain_point_angle || ''}`,
+          `Teks Layar: ${item?.video_script?.on_screen_text || ''}`,
+          `Naskah Utuh: ${item?.video_script?.spoken_narration_full || ''}`,
+          `Visual: ${item?.video_script?.visual_direction || ''}`,
+          `Caption TikTok/Shopee: ${item?.captions?.tiktok_shopee || ''}`,
+          `Caption IG Reels: ${item?.captions?.instagram_reels || ''}`,
+          `Pinned Comment 1: ${item?.pinned_comments?.[0] || ''}`,
+          `Pinned Comment 2: ${item?.pinned_comments?.[1] || ''}`,
         ].join('\n')
       )
       .join('\n\n');
@@ -476,14 +490,19 @@ export default function App() {
   };
 
   const handleLoadCampaign = (campaign: SavedCampaign) => {
-    setProductName(campaign.productName);
-    setProductDetails(campaign.productDetails);
-    setPlatformFocus(campaign.platformFocus);
-    setResult(campaign.result);
+    setProductName(campaign?.productName || '');
+    setProductDetails(campaign?.productDetails || '');
+    setPlatformFocus(campaign?.platformFocus || 'Semua Platform');
+    try {
+      setResult(normalizeGeneratedCampaigns(campaign?.result));
+      setErrorMessage(null);
+    } catch {
+      setResult(null);
+      setErrorMessage('Data kampanye lama tidak lengkap. Silakan buat ulang skrip baru.');
+    }
     setWorkspaceTab('cards');
     setSelectedAudienceFilter('ALL');
     setActiveSection('generator');
-    setErrorMessage(null);
   };
 
   const handleDeleteCampaign = (id: string) => {
@@ -564,14 +583,25 @@ export default function App() {
     setSubscriptionNotice(message);
   };
 
-  const isPaidActive = isSubscriptionActive(accountStatus.valid_until);
+  const isPaidActive = Boolean(
+    accountStatus?.is_subscribed || isSubscriptionActive(accountStatus?.valid_until)
+  );
+  const validUntilFormatted = accountStatus?.valid_until
+    ? formatValidUntilShort(accountStatus.valid_until)
+    : '';
   const statusPill = isPaidActive ? (
     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50/90 border border-amber-200/80 text-xs font-semibold text-amber-900 whitespace-nowrap shrink-0 shadow-xs">
-      <span>👑 Paket Aktif (s/d {formatValidUntilShort(accountStatus.valid_until!)})</span>
+      <span>
+        {validUntilFormatted
+          ? `👑 Paket Aktif (s/d ${validUntilFormatted})`
+          : '👑 Paket Aktif'}
+      </span>
     </span>
   ) : (
     <div className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-white/85 border border-slate-200/80 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 shadow-xs">
-      <span className="tabular-nums">⚡ Sisa Uji Coba: {accountStatus.free_tokens_left}x</span>
+      <span className="tabular-nums">
+        ⚡ Sisa Uji Coba: {accountStatus?.free_tokens_left ?? 3}x
+      </span>
       <button
         type="button"
         onClick={handleOpenUpgradeFromHeader}
@@ -811,13 +841,13 @@ export default function App() {
               {!isGenerating && !activeCampaignGroup && <EmptyWorkspace />}
 
               {!isGenerating && activeCampaignGroup && result && (
-                <>
+                <ErrorBoundary onReset={() => setResult(null)}>
                   {/* Product Summary Frosted Card */}
                   <div className="bg-white/70 backdrop-blur-2xl border border-white/80 rounded-3xl p-5 sm:p-6 shadow-[0_8px_32px_rgba(15,23,42,0.06)]">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/60">
                       <div className="min-w-0">
                         <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight break-words">
-                          {activeCampaignGroup.product_summary.product_name}
+                          {activeCampaignGroup?.product_summary?.product_name || 'Produk Pilihan'}
                         </h1>
                         <p className="text-xs text-slate-500 mt-1 tabular-nums">
                           {targetCampaigns.length} segmen target audiens · {platformFocus}
@@ -847,7 +877,8 @@ export default function App() {
                         Nilai Jual Utama
                       </span>
                       <p className="text-sm sm:text-[15px] text-slate-900 font-medium leading-relaxed">
-                        {activeCampaignGroup.product_summary.core_selling_point}
+                        {activeCampaignGroup?.product_summary?.core_selling_point ||
+                          'Produk unggulan siap dipromosikan ke berbagai segmen pembeli.'}
                       </p>
                     </div>
                   </div>
@@ -975,7 +1006,7 @@ export default function App() {
                   )}
 
                   {workspaceTab === 'json' && <JsonOutputView data={result} />}
-                </>
+                </ErrorBoundary>
               )}
             </section>
           </div>

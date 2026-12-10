@@ -36,8 +36,13 @@ export function normalizeAccountStatus(raw: unknown): AccountStatus | null {
   const validUntil =
     typeof obj.valid_until === 'string' && obj.valid_until.trim() ? obj.valid_until : null;
   const planType = typeof obj.plan_type === 'string' ? obj.plan_type : null;
+  const isSubscribed =
+    typeof obj.is_subscribed === 'boolean'
+      ? obj.is_subscribed
+      : isSubscriptionActive(validUntil);
 
   return {
+    is_subscribed: isSubscribed,
     free_tokens_left: freeTokens,
     valid_until: validUntil,
     plan_type: planType,

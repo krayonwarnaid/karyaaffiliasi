@@ -29,23 +29,24 @@ export function AntiShadowbanMatrix({ campaigns }: AntiShadowbanMatrixProps) {
       {/* Mobile Card List (< md) to avoid awkward horizontal scroll on phones */}
       <div className="md:hidden flex flex-col gap-3">
         {campaigns.map((item, idx) => {
-          const narration = item.video_script.spoken_narration_full || '';
+          const narration = item?.video_script?.spoken_narration_full || '';
           const words = countWords(narration);
           const duration =
-            item.video_script.estimated_duration_sec || estimateReadingSeconds(words);
+            item?.video_script?.estimated_duration_sec || estimateReadingSeconds(words);
           const uniqueness = calculateLexicalUniqueness(item, idx, campaigns);
           const cliches = findClichesInText(
-            `${narration} ${item.captions.tiktok_shopee} ${item.captions.instagram_reels}`
+            `${narration} ${item?.captions?.tiktok_shopee || ''} ${item?.captions?.instagram_reels || ''}`
           );
-          const firstHook = item.hooks[0]?.text || narration;
+          const firstHook = item?.hooks?.[0]?.text || narration;
+          const targetName = item?.target_audience || 'Target Pembeli';
 
           return (
             <div
-              key={`${item.target_audience}-${idx}`}
+              key={`${targetName}-${idx}`}
               className="bg-white/70 backdrop-blur-2xl border border-white/80 rounded-2xl p-4 shadow-[0_8px_32px_rgba(15,23,42,0.06)] flex flex-col gap-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-slate-900">{item.target_audience}</h4>
+                <h4 className="text-sm font-bold text-slate-900">{targetName}</h4>
                 <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
                   Unik {uniqueness}%
                 </span>
@@ -92,29 +93,30 @@ export function AntiShadowbanMatrix({ campaigns }: AntiShadowbanMatrixProps) {
             </thead>
             <tbody className="divide-y divide-slate-200/50 text-sm">
               {campaigns.map((item, idx) => {
-                const narration = item.video_script.spoken_narration_full || '';
+                const narration = item?.video_script?.spoken_narration_full || '';
                 const words = countWords(narration);
                 const duration =
-                  item.video_script.estimated_duration_sec || estimateReadingSeconds(words);
+                  item?.video_script?.estimated_duration_sec || estimateReadingSeconds(words);
                 const uniqueness = calculateLexicalUniqueness(item, idx, campaigns);
                 const cliches = findClichesInText(
-                  `${narration} ${item.captions.tiktok_shopee} ${item.captions.instagram_reels}`
+                  `${narration} ${item?.captions?.tiktok_shopee || ''} ${item?.captions?.instagram_reels || ''}`
                 );
-                const firstHook = item.hooks[0]?.text || narration;
+                const firstHook = item?.hooks?.[0]?.text || narration;
+                const targetName = item?.target_audience || 'Target Pembeli';
 
                 return (
                   <tr
-                    key={`${item.target_audience}-${idx}`}
+                    key={`${targetName}-${idx}`}
                     className="hover:bg-white/60 transition-colors"
                   >
                     <td className="py-3.5 px-5 font-semibold text-slate-900 whitespace-nowrap">
-                      {item.target_audience}
+                      {targetName}
                     </td>
                     <td className="py-3.5 px-4 text-slate-800 max-w-[220px] truncate">
                       "{getFirstThreeWords(firstHook)}..."
                     </td>
                     <td className="py-3.5 px-4 text-slate-600 max-w-[220px] truncate">
-                      {item.video_script.on_screen_text}
+                      {item?.video_script?.on_screen_text || '-'}
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
                       {words} kata

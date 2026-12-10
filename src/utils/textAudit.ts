@@ -13,20 +13,20 @@ export const BANNED_AI_CLICHES = [
 ];
 
 export function countWords(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  return (text || '').trim().split(/\s+/).filter(Boolean).length;
 }
 
 export function estimateReadingSeconds(wordCount: number): number {
-  return Math.max(10, Math.round(wordCount / 2.6));
+  return Math.max(10, Math.round((wordCount || 0) / 2.6));
 }
 
 export function findClichesInText(text: string): string[] {
-  const normalized = text.toLowerCase();
+  const normalized = (text || '').toLowerCase();
   return BANNED_AI_CLICHES.filter((phrase) => normalized.includes(phrase));
 }
 
 function tokenizeIndonesian(text: string): Set<string> {
-  const cleaned = text
+  const cleaned = (text || '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
@@ -42,16 +42,17 @@ export function calculateLexicalUniqueness(
   targetIndex: number,
   allCampaigns: TargetCampaign[]
 ): number {
-  const others = allCampaigns.filter((_, idx) => idx !== targetIndex);
+  const safeAll = Array.isArray(allCampaigns) ? allCampaigns : [];
+  const others = safeAll.filter((_, idx) => idx !== targetIndex);
   if (others.length === 0) return 100;
 
-  const targetTokens = tokenizeIndonesian(target.video_script.spoken_narration_full || '');
+  const targetTokens = tokenizeIndonesian(target?.video_script?.spoken_narration_full || '');
   if (targetTokens.size === 0) return 100;
 
   let maxSimilarity = 0;
 
   for (const other of others) {
-    const otherTokens = tokenizeIndonesian(other.video_script.spoken_narration_full || '');
+    const otherTokens = tokenizeIndonesian(other?.video_script?.spoken_narration_full || '');
     if (otherTokens.size === 0) continue;
 
     let intersection = 0;
@@ -71,5 +72,5 @@ export function calculateLexicalUniqueness(
 }
 
 export function getFirstThreeWords(text: string): string {
-  return text.trim().split(/\s+/).slice(0, 3).join(' ');
+  return (text || '').trim().split(/\s+/).slice(0, 3).join(' ');
 }

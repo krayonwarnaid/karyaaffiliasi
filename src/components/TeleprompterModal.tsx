@@ -54,16 +54,16 @@ export function TeleprompterModal({ campaign, onClose }: TeleprompterModalProps)
   const [fontStepIndex, setFontStepIndex] = useState(2); // default 32px (28px-36px range)
   const [mirrored, setMirrored] = useState(false);
 
-  const baseDuration = campaign?.video_script.estimated_duration_sec || 20;
+  const baseDuration = campaign?.video_script?.estimated_duration_sec || 20;
   const effectiveDuration = Math.max(8, Math.round(baseDuration / speed));
 
   const lines = useMemo(() => {
     if (!campaign) return [];
-    const rawLines = (campaign.video_script.teleprompter_lines || [])
-      .map((l) => l.trim())
+    const rawLines = (campaign?.video_script?.teleprompter_lines || [])
+      .map((l) => (typeof l === 'string' ? l.trim() : ''))
       .filter(Boolean);
     if (rawLines.length > 0) return rawLines;
-    return (campaign.video_script.spoken_narration_full || '')
+    return (campaign?.video_script?.spoken_narration_full || '')
       .split(/(?<=[.!?])\s+/)
       .map((s) => s.trim())
       .filter(Boolean);
@@ -200,9 +200,9 @@ export function TeleprompterModal({ campaign, onClose }: TeleprompterModalProps)
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs text-neutral-400">
             <span className="truncate font-semibold text-white">
-              {campaign.target_audience}
+              {campaign?.target_audience || 'Target Pembeli'}
             </span>
-            {campaign.video_script.on_screen_text && (
+            {campaign?.video_script?.on_screen_text && (
               <>
                 <span aria-hidden="true" className="hidden sm:inline">
                   ·

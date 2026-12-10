@@ -303,84 +303,212 @@ function countWordsSimple(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-export function normalizeTargetCampaign(item: TargetCampaign): TargetCampaign {
-  const narration = item.video_script?.spoken_narration_full || '';
+export function normalizeTargetCampaign(rawItem: unknown): TargetCampaign {
+  const item = (rawItem && typeof rawItem === 'object' ? rawItem : {}) as Partial<TargetCampaign> &
+    Record<string, unknown>;
+  const rawScript = (
+    item.video_script && typeof item.video_script === 'object' ? item.video_script : {}
+  ) as Partial<TargetCampaign['video_script']>;
+  const rawCaptions = (
+    item.captions && typeof item.captions === 'object' ? item.captions : {}
+  ) as Partial<TargetCampaign['captions']>;
+
+  const narration =
+    typeof rawScript.spoken_narration_full === 'string' ? rawScript.spoken_narration_full : '';
   const words = countWordsSimple(narration);
   const estimatedSeconds = Math.max(12, Math.min(30, Math.round(words / 2.6)));
+
+  const hooks = Array.isArray(item.hooks)
+    ? item.hooks
+        .filter((h) => h && typeof h === 'object')
+        .map((h) => ({
+          type: (h.type || 'Problem-Agitate (Curhat Masalah)') as TargetCampaign['hooks'][number]['type'],
+          text: typeof h.text === 'string' ? h.text : '',
+        }))
+    : [];
+
+  const teleprompterLines = Array.isArray(rawScript.teleprompter_lines)
+    ? rawScript.teleprompter_lines.filter((l): l is string => typeof l === 'string')
+    : [];
+
+  const pinnedComments = Array.isArray(item.pinned_comments)
+    ? item.pinned_comments.filter((c): c is string => typeof c === 'string')
+    : [];
+
   return {
-    ...item,
+    target_audience:
+      typeof item.target_audience === 'string' && item.target_audience.trim()
+        ? item.target_audience
+        : 'Target Pembeli',
+    pain_point_angle: typeof item.pain_point_angle === 'string' ? item.pain_point_angle : '',
+    hooks,
     video_script: {
-      ...item.video_script,
       estimated_duration_sec:
-        words > 0 ? estimatedSeconds : item.video_script?.estimated_duration_sec || 20,
+        words > 0
+          ? estimatedSeconds
+          : typeof rawScript.estimated_duration_sec === 'number'
+            ? rawScript.estimated_duration_sec
+            : 20,
+      visual_direction:
+        typeof rawScript.visual_direction === 'string' ? rawScript.visual_direction : '',
+      on_screen_text: typeof rawScript.on_screen_text === 'string' ? rawScript.on_screen_text : '',
+      spoken_narration_full: narration,
+      teleprompter_lines: teleprompterLines,
     },
+    captions: {
+      tiktok_shopee:
+        typeof rawCaptions.tiktok_shopee === 'string' ? rawCaptions.tiktok_shopee : '',
+      instagram_reels:
+        typeof rawCaptions.instagram_reels === 'string' ? rawCaptions.instagram_reels : '',
+    },
+    pinned_comments: pinnedComments,
   };
 }
 
 export function normalizeGeneratedCampaigns(raw: unknown): GeneratedCampaignOutput {
-  const list = Array.isArray(raw) ? (raw as CampaignOutputItem[]) : [raw as CampaignOutputItem];
-  return list.map((item) => ({
-    ...item,
-    campaigns_by_target: (item.campaigns_by_target || []).map(normalizeTargetCampaign),
-  }));
+  const list = Array.isArray(raw) ? raw : [raw];
+  const normalized = list
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+    .map((entry): CampaignOutputItem => {
+      const summaryObj = (
+        entry.product_summary && typeof entry.product_summary === 'object'
+          ? entry.product_summary
+          : {}
+      ) as Record<string, unknown>;
+
+      const productName =
+        (typeof summaryObj.product_name === 'string' && summaryObj.product_name.trim()) ||
+        (typeof entry.product_name === 'string' && entry.product_name.trim()) ||
+        'Produk Pilihan';
+
+      const coreSellingPoint =
+        (typeof summaryObj.core_selling_point === 'string' &&
+          summaryObj.core_selling_point.trim()) ||
+        (typeof entry.core_selling_point === 'string' && entry.core_selling_point.trim()) ||
+        'Produk unggulan siap dipromosikan ke berbagai segmen pembeli.';
+
+      const rawCampaigns = Array.isArray(entry.campaigns_by_target)
+        ? entry.campaigns_by_target
+        : Array.isArray(entry.scripts)
+          ? entry.scripts
+          : [];
+
+      return {
+        product_summary: {
+          product_name: productName,
+          core_selling_point: coreSellingPoint,
+        },
+        campaigns_by_target: rawCampaigns.map(normalizeTargetCampaign),
+      };
+    });
+
+  if (normalized.length === 0 || normalized[0].campaigns_by_target.length === 0) {
+    throw new Error('Struktur skrip belum lengkap, silakan klik tombol Buat Skrip sekali lagi.');
+  }
+
+  return normalized;
 }
 
 function stripJsonFence(text: string): string {
-  const trimmed = text.trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return match ? match[1].trim() : trimmed;
+  let cleaned = text.trim();
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenced?.[1]) {
+    cleaned = fenced[1].trim();
+  }
+  return cleaned;
+}
+
+function safeJsonParse(rawText: string): unknown {
+  const cleaned = stripJsonFence(rawText);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Jika masih ada teks pembuka/penutup di luar blok JSON, coba ekstrak blok array/object terluar
+    const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
+    if (arrayMatch) {
+      return JSON.parse(arrayMatch[0]);
+    }
+    const objMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (objMatch) {
+      return JSON.parse(objMatch[0]);
+    }
+    throw new Error('Format respons AI belum lengkap. Silakan klik tombol Buat Skrip sekali lagi.');
+  }
+}
+
+function unwrapGeminiCandidateOrResult(node: unknown, depth = 0): unknown {
+  if (depth > 5 || node === null || node === undefined) {
+    return node;
+  }
+
+  if (typeof node === 'string') {
+    const trimmed = node.trim();
+    if (!trimmed) return null;
+    const parsed = safeJsonParse(trimmed);
+    return unwrapGeminiCandidateOrResult(parsed, depth + 1);
+  }
+
+  if (Array.isArray(node)) {
+    return node;
+  }
+
+  if (typeof node === 'object') {
+    const obj = node as Record<string, unknown>;
+
+    // Prioritas 1: Gemini REST candidates format -> candidates[0].content.parts[0].text
+    if (Array.isArray(obj.candidates) && obj.candidates.length > 0) {
+      const candidate = obj.candidates[0] as
+        | { content?: { parts?: Array<{ text?: string }> } }
+        | undefined;
+      const parts = candidate?.content?.parts;
+      if (Array.isArray(parts)) {
+        const textPart = parts.find((p) => typeof p?.text === 'string' && p.text.trim())?.text;
+        if (typeof textPart === 'string') {
+          return unwrapGeminiCandidateOrResult(textPart, depth + 1);
+        }
+      }
+    }
+
+    // Prioritas 2: Wrapper { result: ... } (Edge Function format: { result: geminiData, account_status })
+    if (obj.result !== undefined) {
+      return unwrapGeminiCandidateOrResult(obj.result, depth + 1);
+    }
+
+    // Prioritas 3: Wrapper { data: ... } atau { text: ... }
+    if (obj.data !== undefined) {
+      return unwrapGeminiCandidateOrResult(obj.data, depth + 1);
+    }
+    if (typeof obj.text === 'string' && obj.text.trim()) {
+      return unwrapGeminiCandidateOrResult(obj.text, depth + 1);
+    }
+
+    // Sudah berupa objek konten langsung (memiliki product_summary / campaigns_by_target / target_audience / product_name)
+    return obj;
+  }
+
+  return node;
 }
 
 export function extractEdgePayloadAndStatus<T>(responseData: unknown): {
   payload: T;
   accountStatus: AccountStatus | null;
 } {
-  if (!responseData || typeof responseData !== 'object') {
+  if (!responseData || (typeof responseData !== 'object' && typeof responseData !== 'string')) {
     throw new Error('Server AI sedang padat, silakan klik tombol Generate sekali lagi.');
   }
 
-  const obj = responseData as Record<string, unknown>;
+  const obj = (
+    typeof responseData === 'object' ? responseData : {}
+  ) as Record<string, unknown>;
   const accountStatus = normalizeAccountStatus(obj.account_status);
 
-  // Format 1: Gemini REST candidates format
-  const candidates = obj.candidates as
-    | Array<{ content?: { parts?: Array<{ text?: string }> } }>
-    | undefined;
-  if (Array.isArray(candidates) && candidates.length > 0) {
-    const rawText = candidates[0]?.content?.parts?.[0]?.text;
-    if (typeof rawText === 'string' && rawText.trim()) {
-      return {
-        payload: JSON.parse(stripJsonFence(rawText)) as T,
-        accountStatus,
-      };
-    }
+  const unwrapped = unwrapGeminiCandidateOrResult(responseData);
+  if (!unwrapped) {
+    throw new Error('Server AI sedang padat, silakan klik tombol Generate sekali lagi.');
   }
 
-  // Format 2: { text: "..." } or { result: ... } or { data: ... }
-  if (typeof obj.text === 'string' && obj.text.trim()) {
-    return {
-      payload: JSON.parse(stripJsonFence(obj.text)) as T,
-      accountStatus,
-    };
-  }
-  if (obj.result !== undefined) {
-    const parsed =
-      typeof obj.result === 'string'
-        ? (JSON.parse(stripJsonFence(obj.result)) as T)
-        : (obj.result as T);
-    return { payload: parsed, accountStatus };
-  }
-  if (obj.data !== undefined) {
-    const parsed =
-      typeof obj.data === 'string'
-        ? (JSON.parse(stripJsonFence(obj.data)) as T)
-        : (obj.data as T);
-    return { payload: parsed, accountStatus };
-  }
-
-  // Format 3: Direct JSON array or object
   return {
-    payload: responseData as T,
+    payload: unwrapped as T,
     accountStatus,
   };
 }

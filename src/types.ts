@@ -92,6 +92,7 @@ export interface RegeneratePersonaRequest {
 export type PlanType = '15_days' | '30_days';
 
 export interface AccountStatus {
+  is_subscribed?: boolean;
   free_tokens_left: number;
   valid_until: string | null;
   plan_type?: string | null;

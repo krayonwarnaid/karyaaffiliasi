@@ -46,15 +46,19 @@ export function PersonaCard({
 }: PersonaCardProps) {
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  const fullNarration = campaign.video_script.spoken_narration_full || '';
+  const fullNarration = campaign?.video_script?.spoken_narration_full || '';
   const actualWords = countWords(fullNarration);
   const actualDuration =
-    campaign.video_script.estimated_duration_sec || estimateReadingSeconds(actualWords);
+    campaign?.video_script?.estimated_duration_sec || estimateReadingSeconds(actualWords);
   const inWordRange = actualWords >= 42 && actualWords <= 70;
   const cliches = findClichesInText(
-    `${fullNarration} ${campaign.captions.tiktok_shopee} ${campaign.captions.instagram_reels}`
+    `${fullNarration} ${campaign?.captions?.tiktok_shopee || ''} ${campaign?.captions?.instagram_reels || ''}`
   );
   const uniqueness = calculateLexicalUniqueness(campaign, index, allCampaigns);
+  const hooks = campaign?.hooks || [];
+  const teleprompterLines = campaign?.video_script?.teleprompter_lines || [];
+  const pinnedComments = campaign?.pinned_comments || [];
+  const targetAudience = campaign?.target_audience || 'Target Pembeli';
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -67,15 +71,15 @@ export function PersonaCard({
   };
 
   const fullPackageText = [
-    `[${campaign.target_audience}]`,
-    `Masalah Pembeli: ${campaign.pain_point_angle}`,
-    `Teks Layar: ${campaign.video_script.on_screen_text}`,
+    `[${targetAudience}]`,
+    `Masalah Pembeli: ${campaign?.pain_point_angle || ''}`,
+    `Teks Layar: ${campaign?.video_script?.on_screen_text || ''}`,
     `Naskah Lengkap: ${fullNarration}`,
-    `Ide Adegan: ${campaign.video_script.visual_direction}`,
-    `Caption TikTok/Shopee: ${campaign.captions.tiktok_shopee}`,
-    `Caption IG Reels: ${campaign.captions.instagram_reels}`,
-    `Komentar Sematan 1: ${campaign.pinned_comments[0] || ''}`,
-    `Komentar Sematan 2: ${campaign.pinned_comments[1] || ''}`,
+    `Ide Adegan: ${campaign?.video_script?.visual_direction || ''}`,
+    `Caption TikTok/Shopee: ${campaign?.captions?.tiktok_shopee || ''}`,
+    `Caption IG Reels: ${campaign?.captions?.instagram_reels || ''}`,
+    `Komentar Sematan 1: ${pinnedComments[0] || ''}`,
+    `Komentar Sematan 2: ${pinnedComments[1] || ''}`,
   ].join('\n\n');
 
   return (
@@ -84,7 +88,7 @@ export function PersonaCard({
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-200/60">
         <div className="min-w-0">
           <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-            {campaign.target_audience}
+            {targetAudience}
           </h3>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mt-1 tabular-nums">
             <span>{actualWords} kata</span>
@@ -144,7 +148,7 @@ export function PersonaCard({
           Masalah yang Dialami Pembeli
         </span>
         <p className="text-sm text-slate-900 mt-1 leading-relaxed">
-          {campaign.pain_point_angle}
+          {campaign?.pain_point_angle || '-'}
         </p>
       </div>
 
@@ -154,7 +158,7 @@ export function PersonaCard({
           3 Pilihan Kalimat Pembuka (3 Detik Pertama)
         </span>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          {campaign.hooks.map((hook, hIdx) => (
+          {hooks.map((hook, hIdx) => (
             <div
               key={hIdx}
               className="p-3.5 rounded-2xl border border-white/80 bg-white/65 flex flex-col justify-between gap-3"
@@ -222,14 +226,14 @@ export function PersonaCard({
                 <span className="text-xs font-semibold text-slate-700">Teks di Layar Video</span>
                 <button
                   type="button"
-                  onClick={() => copyText('onscreen', campaign.video_script.on_screen_text)}
+                  onClick={() => copyText('onscreen', campaign?.video_script?.on_screen_text || '')}
                   className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-slate-950 bg-white/80 border border-slate-200/70 rounded-xl active:scale-[0.98] cursor-pointer"
                 >
                   {copiedField === 'onscreen' ? 'Tersalin!' : 'Salin'}
                 </button>
               </div>
               <p className="text-xs text-slate-900 font-semibold mt-1 leading-relaxed">
-                "{campaign.video_script.on_screen_text}"
+                "{campaign?.video_script?.on_screen_text || '-'}"
               </p>
             </div>
           </div>
@@ -241,7 +245,7 @@ export function PersonaCard({
                 Ide Adegan / Rekam Video
               </span>
               <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                {campaign.video_script.visual_direction}
+                {campaign?.video_script?.visual_direction || '-'}
               </p>
             </div>
           </div>
@@ -254,7 +258,7 @@ export function PersonaCard({
           Urutan 5 Baris Teleprompter
         </span>
         <div className="divide-y divide-slate-200/50 border border-white/80 rounded-2xl bg-white/60 overflow-hidden">
-          {campaign.video_script.teleprompter_lines.map((line, lineIdx) => (
+          {teleprompterLines.map((line, lineIdx) => (
             <div
               key={lineIdx}
               className="px-4 py-3 grid grid-cols-1 sm:grid-cols-[165px_1fr] gap-1 sm:gap-3 items-baseline text-xs"
@@ -276,12 +280,12 @@ export function PersonaCard({
               Caption TikTok Shop &amp; Shopee Video
             </span>
             <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
-              {campaign.captions.tiktok_shopee}
+              {campaign?.captions?.tiktok_shopee || '-'}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => copyText('cap-tt', campaign.captions.tiktok_shopee)}
+            onClick={() => copyText('cap-tt', campaign?.captions?.tiktok_shopee || '')}
             className="w-full min-h-[48px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 bg-white/90 hover:bg-white border border-slate-200/80 active:scale-[0.98] rounded-2xl transition-all cursor-pointer"
           >
             {copiedField === 'cap-tt' ? (
@@ -304,12 +308,12 @@ export function PersonaCard({
               Caption Instagram Reels
             </span>
             <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
-              {campaign.captions.instagram_reels}
+              {campaign?.captions?.instagram_reels || '-'}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => copyText('cap-ig', campaign.captions.instagram_reels)}
+            onClick={() => copyText('cap-ig', campaign?.captions?.instagram_reels || '')}
             className="w-full min-h-[48px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 bg-white/90 hover:bg-white border border-slate-200/80 active:scale-[0.98] rounded-2xl transition-all cursor-pointer"
           >
             {copiedField === 'cap-ig' ? (
@@ -334,7 +338,7 @@ export function PersonaCard({
           <span>Komentar Pancingan (Sematkan di Atas)</span>
         </span>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {campaign.pinned_comments.map((comment, cIdx) => (
+          {pinnedComments.map((comment, cIdx) => (
             <div
               key={cIdx}
               className="p-4 rounded-2xl border border-white/80 bg-white/60 flex flex-col justify-between gap-3"
