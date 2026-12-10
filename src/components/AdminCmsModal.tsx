@@ -9,7 +9,12 @@ import {
   X,
 } from 'lucide-react';
 import type { SiteContent } from '../types';
-import { DEFAULT_SITE_CONTENT, sanitizeSafeHttpUrl } from '../data/siteContent';
+import {
+  DEFAULT_HERO_IMAGE_URL,
+  DEFAULT_SITE_CONTENT,
+  sanitizeSafeHttpUrl,
+  sanitizeSafeImageSrc,
+} from '../data/siteContent';
 
 interface AdminCmsModalProps {
   isOpen: boolean;
@@ -89,8 +94,18 @@ export function AdminCmsModal({
       return;
     }
 
+    const rawHeroImg = (formData.hero_image_url || '').trim();
+    const safeHeroImg = rawHeroImg
+      ? sanitizeSafeImageSrc(rawHeroImg, DEFAULT_HERO_IMAGE_URL)
+      : DEFAULT_HERO_IMAGE_URL;
+    if (rawHeroImg && !safeHeroImg) {
+      setErrorMsg('URL Gambar Maskot harus berupa path lokal (/...) atau URL http/https yang valid.');
+      return;
+    }
+
     const payload: SiteContent = {
       ...formData,
+      hero_image_url: safeHeroImg || DEFAULT_HERO_IMAGE_URL,
       support: {
         whatsappUrl: safeWa,
       },
@@ -229,6 +244,24 @@ export function AdminCmsModal({
                 required
                 value={formData.hero.ctaLabel}
                 onChange={(e) => updateHero('ctaLabel', e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="cms-hero-image-url" className={labelClass}>
+                URL Gambar Maskot Hero (Opsional)
+              </label>
+              <input
+                id="cms-hero-image-url"
+                type="text"
+                value={formData.hero_image_url ?? DEFAULT_HERO_IMAGE_URL}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    hero_image_url: e.target.value,
+                  }))
+                }
+                placeholder="/hero-mascot.png atau https://..."
                 className={inputClass}
               />
             </div>

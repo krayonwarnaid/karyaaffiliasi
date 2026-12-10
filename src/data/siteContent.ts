@@ -3,9 +3,12 @@ import type { SiteContent, SiteContentFeatureItem } from '../types';
 export const ADMIN_EMAIL = 'krayonwarna.id@gmail.com';
 export const SITE_CONTENT_ROW_ID = 'landing_page';
 
+export const DEFAULT_HERO_IMAGE_URL = '/hero-mascot.png';
+
 export const DEFAULT_SITE_CONTENT: SiteContent = {
+  hero_image_url: DEFAULT_HERO_IMAGE_URL,
   hero: {
-    badge: 'Untuk Affiliator TikTok Shop, Shopee Video & Reels',
+    badge: 'Jurus Sakti Para Master Affiliator TikTok Shop, Shopee Video & Reels',
     title: 'Cukup 1 Screenshot Produk, Jadi Paket Konten Siap Rekam dalam 5 Detik.',
     subtitle:
       'Berhenti buang waktu mikirin ide skrip. Unggah foto halaman produkmu, pilih karakter pembeli, dan baca naskahnya langsung lewat Teleprompter bawaan di HP.',
@@ -74,6 +77,26 @@ export function sanitizeSafeHttpUrl(rawUrl: string | undefined | null): string {
   }
 }
 
+export function sanitizeSafeImageSrc(
+  rawUrl: string | undefined | null,
+  fallback = DEFAULT_HERO_IMAGE_URL
+): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export function normalizeSiteContent(raw: unknown): SiteContent {
   if (!raw || typeof raw !== 'object') {
     return DEFAULT_SITE_CONTENT;
@@ -107,9 +130,21 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
   const whatsappRaw =
     typeof supportObj.whatsappUrl === 'string'
       ? supportObj.whatsappUrl
-      : DEFAULT_SITE_CONTENT.support.whatsappUrl;
+      : typeof obj.whatsapp_admin === 'string'
+        ? obj.whatsapp_admin
+        : DEFAULT_SITE_CONTENT.support.whatsappUrl;
+
+  const rawHeroImage =
+    typeof obj.hero_image_url === 'string'
+      ? obj.hero_image_url
+      : typeof heroObj.imageUrl === 'string'
+        ? heroObj.imageUrl
+        : DEFAULT_HERO_IMAGE_URL;
+  const safeHeroImage =
+    sanitizeSafeImageSrc(rawHeroImage, DEFAULT_HERO_IMAGE_URL) || DEFAULT_HERO_IMAGE_URL;
 
   return {
+    hero_image_url: safeHeroImage,
     hero: {
       badge: asText(heroObj.badge, DEFAULT_SITE_CONTENT.hero.badge),
       title: asText(heroObj.title, DEFAULT_SITE_CONTENT.hero.title),

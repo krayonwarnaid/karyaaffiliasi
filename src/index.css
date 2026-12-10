@@ -39,3 +39,90 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes targetChipActivate {
+  0% {
+    transform: scale(0.94);
+  }
+  55% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes checkPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.target-chip-interactive {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.animate-chip-activate {
+  animation: targetChipActivate 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-check-pop {
+  animation: checkPopIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes demoRevealFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-demo-reveal {
+  animation: demoRevealFadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes mascotFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.animate-mascot-float {
+  animation: mascotFloat 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .target-chip-interactive {
+    transition: none;
+  }
+  .animate-chip-activate,
+  .animate-check-pop,
+  .animate-demo-reveal,
+  .animate-mascot-float {
+    animation: none;
+  }
+}
+

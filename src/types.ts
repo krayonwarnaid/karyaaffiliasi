@@ -104,6 +104,7 @@ export interface SiteContentFeatureItem {
 }
 
 export interface SiteContent {
+  hero_image_url?: string;
   hero: {
     badge: string;
     title: string;

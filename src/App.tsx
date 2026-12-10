@@ -685,6 +685,7 @@ export default function App() {
       <>
         <LandingPage
           siteContent={siteContent}
+          isAdmin={isAdmin}
           onOpenWorkspace={handleRequestOpenWorkspace}
           onSelectPlan={handleRequestSelectPlan}
         />
@@ -804,7 +805,11 @@ export default function App() {
       </header>
 
       {/* Main Content (pb-28 on mobile to clear floating bottom nav) */}
-      <main className="relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:py-8">
+      <main
+        className={`relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:pt-8 ${
+          isAdmin ? 'md:pb-20' : 'md:pb-8'
+        }`}
+      >
         {subscriptionNotice && (
           <div className="mb-5 bg-emerald-50/90 backdrop-blur-xl border border-emerald-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium text-emerald-950 shadow-xs">
             <div className="flex items-center gap-2.5">

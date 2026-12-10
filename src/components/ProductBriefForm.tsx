@@ -61,6 +61,14 @@ export function ProductBriefForm({
   const [inputMode, setInputMode] = useState<'photo' | 'manual'>('photo');
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [justActivatedChip, setJustActivatedChip] = useState<string | null>(null);
+
+  const triggerChipFeedback = (chipId: string) => {
+    setJustActivatedChip(chipId);
+    window.setTimeout(() => {
+      setJustActivatedChip((prev) => (prev === chipId ? null : prev));
+    }, 240);
+  };
 
   const processImageFile = useCallback(
     (file: Blob, fileName = 'foto-produk.png') => {
@@ -435,14 +443,21 @@ export function ProductBriefForm({
           <button
             type="button"
             aria-pressed={isAutoTarget}
-            onClick={onSelectAutoTarget}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full text-xs font-semibold text-left leading-snug transition-all cursor-pointer active:scale-[0.98] ${
+            onClick={() => {
+              triggerChipFeedback('auto');
+              onSelectAutoTarget();
+            }}
+            className={`target-chip-interactive inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full text-xs font-semibold text-left leading-snug cursor-pointer active:scale-[0.94] hover:-translate-y-0.5 ${
+              justActivatedChip === 'auto' ? 'animate-chip-activate' : ''
+            } ${
               isAutoTarget
-                ? 'bg-[#111827] text-white shadow-sm border border-[#111827]'
-                : 'bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80'
+                ? 'bg-[#111827] text-white shadow-[0_4px_14px_rgba(17,24,39,0.18)] border border-[#111827]'
+                : 'bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80 hover:border-slate-300'
             }`}
           >
-            {isAutoTarget && <Check className="w-3.5 h-3.5 shrink-0 text-amber-300" />}
+            {isAutoTarget && (
+              <Check className="w-3.5 h-3.5 shrink-0 text-amber-300 animate-check-pop" />
+            )}
             <span>✨ Otomatis (AI Pilihkan yang Paling Cocok)</span>
           </button>
 
@@ -454,14 +469,21 @@ export function ProductBriefForm({
                 key={persona.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onTogglePersona(persona.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full text-xs font-semibold text-left leading-snug transition-all cursor-pointer active:scale-[0.98] ${
+                onClick={() => {
+                  triggerChipFeedback(persona.id);
+                  onTogglePersona(persona.id);
+                }}
+                className={`target-chip-interactive inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full text-xs font-semibold text-left leading-snug cursor-pointer active:scale-[0.94] hover:-translate-y-0.5 ${
+                  justActivatedChip === persona.id ? 'animate-chip-activate' : ''
+                } ${
                   active
-                    ? 'bg-[#111827] text-white shadow-sm border border-[#111827]'
-                    : 'bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80'
+                    ? 'bg-[#111827] text-white shadow-[0_4px_14px_rgba(17,24,39,0.18)] border border-[#111827]'
+                    : 'bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80 hover:border-slate-300'
                 }`}
               >
-                {active && <Check className="w-3.5 h-3.5 shrink-0 text-amber-300" />}
+                {active && (
+                  <Check className="w-3.5 h-3.5 shrink-0 text-amber-300 animate-check-pop" />
+                )}
                 <span>{persona.name}</span>
               </button>
             );
@@ -475,7 +497,11 @@ export function ProductBriefForm({
           onChange={(e) => onCustomTargetChange(e.target.value)}
           placeholder="Atau tulis target khusus (contoh: Ibu hamil, Pengendara motor, Usia 40+)..."
           aria-label="Target pembeli khusus"
-          className="w-full px-3.5 py-2.5 min-h-[44px] text-xs bg-white/80 border border-slate-200/80 rounded-2xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 transition-all"
+          className={`w-full px-3.5 py-2.5 min-h-[44px] text-xs rounded-2xl text-slate-900 placeholder:text-slate-400 transition-[background-color,box-shadow,border-color,transform] duration-300 ease-out focus:outline-none focus:bg-white focus:border-purple-400/80 focus:shadow-[0_0_0_4px_rgba(147,51,234,0.12),0_10px_28px_rgba(15,23,42,0.09)] focus:scale-[1.01] ${
+            customTargetText.trim().length > 0
+              ? 'bg-white border border-slate-900/35 shadow-xs'
+              : 'bg-white/75 border border-slate-200/80'
+          }`}
         />
       </div>
 
