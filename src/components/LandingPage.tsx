@@ -6,11 +6,14 @@ import {
   Copy,
   ShieldCheck,
   Smartphone,
+  Users,
   Video,
 } from 'lucide-react';
-import type { PlanType } from '../types';
+import type { PlanType, SiteContent } from '../types';
+import { sanitizeSafeHttpUrl } from '../data/siteContent';
 
 interface LandingPageProps {
+  siteContent: SiteContent;
   onOpenWorkspace: () => void;
   onSelectPlan: (plan: PlanType) => void;
 }
@@ -61,29 +64,12 @@ const MINI_DEMO_ITEMS: MiniDemoItem[] = [
   },
 ];
 
-const FEATURE_CARDS = [
-  {
-    number: '01.',
-    icon: Smartphone,
-    title: 'Tanpa Ketik Manual',
-    description:
-      'Upload screenshot Shopee/TikTok, harga promo & keunggulan otomatis terbaca.',
-  },
-  {
-    number: '02.',
-    icon: ShieldCheck,
-    title: 'Sesuai Karakter Pembeli',
-    description:
-      'Gaya bahasa otomatis menyesuaikan target usia (Gen Z, Mahasiswa, Pekerja, hingga Ibu Rumah Tangga) & aman dari shadowban.',
-  },
-  {
-    number: '03.',
-    icon: Video,
-    title: 'Teleprompter Anti-Gagap',
-    description:
-      'Baca skrip berjalan di layar HP sambil rekam video tanpa perlu install aplikasi tambahan.',
-  },
-];
+const FEATURE_META = [
+  { number: '01.', icon: Smartphone },
+  { number: '02.', icon: Users },
+  { number: '03.', icon: Video },
+  { number: '04.', icon: ShieldCheck },
+] as const;
 
 interface PricingPlan {
   id: string;
@@ -96,50 +82,6 @@ interface PricingPlan {
   ctaLabel: string;
   highlighted?: boolean;
 }
-
-const PRICING_PLANS: PricingPlan[] = [
-  {
-    id: 'trial',
-    name: 'Uji Coba',
-    price: 'Rp0',
-    subtitle: 'Coba langsung kualitas skrip jualan tanpa biaya.',
-    features: [
-      '3x Token Generate Penuh',
-      'Tanpa Kartu Kredit',
-      'Langsung Coba Fitur Screenshot & Teleprompter',
-    ],
-    ctaLabel: 'Mulai Uji Coba Gratis',
-  },
-  {
-    id: '15-days',
-    name: 'Paket 15 Hari',
-    price: 'Rp39.000',
-    subtitle: 'Pas untuk kejar target komisi harian & konten rutin.',
-    features: [
-      'Akses Penuh 15 Hari',
-      'Semua Karakter Pembeli',
-      'Teleprompter Studio',
-      'Unduh Excel',
-    ],
-    ctaLabel: 'Pilih Paket 15 Hari',
-  },
-  {
-    id: '30-days',
-    name: 'Paket 30 Hari',
-    price: 'Rp59.000',
-    originalPrice: 'Rp99.000',
-    badge: 'Paling Hemat • Best Value',
-    subtitle: 'Pilihan favorit kreator aktif untuk upload setiap hari.',
-    features: [
-      'Akses Penuh 30 Hari',
-      'Simpan Riwayat Tanpa Batas',
-      'Prioritas Kecepatan AI',
-      'Bonus Update Fitur Baru',
-    ],
-    ctaLabel: 'Pilih Paket 30 Hari',
-    highlighted: true,
-  },
-];
 
 const FAQ_ITEMS = [
   {
@@ -164,10 +106,60 @@ const FAQ_ITEMS = [
   },
 ];
 
-export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps) {
+export function LandingPage({
+  siteContent,
+  onOpenWorkspace,
+  onSelectPlan,
+}: LandingPageProps) {
   const [selectedDemoId, setSelectedDemoId] = useState<string>(MINI_DEMO_ITEMS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+
+  const pricingPlans: PricingPlan[] = [
+    {
+      id: 'trial',
+      name: 'Uji Coba',
+      price: 'Rp0',
+      subtitle: 'Coba langsung kualitas skrip jualan tanpa biaya.',
+      features: [
+        '3x Token Generate Penuh',
+        'Tanpa Kartu Kredit',
+        'Langsung Coba Fitur Screenshot & Teleprompter',
+      ],
+      ctaLabel: 'Mulai Uji Coba Gratis',
+    },
+    {
+      id: '15-days',
+      name: siteContent.pricing.plan15Name,
+      price: siteContent.pricing.plan15Price,
+      subtitle: 'Pas untuk kejar target komisi harian & konten rutin.',
+      features: [
+        'Akses Penuh 15 Hari',
+        'Semua Karakter Pembeli',
+        'Teleprompter Studio',
+        'Unduh Excel',
+      ],
+      ctaLabel: `Pilih ${siteContent.pricing.plan15Name}`,
+    },
+    {
+      id: '30-days',
+      name: siteContent.pricing.plan30Name,
+      price: siteContent.pricing.plan30Price,
+      originalPrice: siteContent.pricing.plan30OriginalPrice || undefined,
+      badge: 'Paling Hemat • Best Value',
+      subtitle: 'Pilihan favorit kreator aktif untuk upload setiap hari.',
+      features: [
+        'Akses Penuh 30 Hari',
+        'Simpan Riwayat Tanpa Batas',
+        'Prioritas Kecepatan AI',
+        'Bonus Update Fitur Baru',
+      ],
+      ctaLabel: `Pilih ${siteContent.pricing.plan30Name}`,
+      highlighted: true,
+    },
+  ];
+
+  const safeWhatsappUrl = sanitizeSafeHttpUrl(siteContent.support.whatsappUrl);
 
   const activeDemo =
     MINI_DEMO_ITEMS.find((item) => item.id === selectedDemoId) || MINI_DEMO_ITEMS[0];
@@ -259,17 +251,16 @@ export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps)
         >
           <div className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-xl border border-white/90 shadow-xs mb-5">
             <span className="text-xs font-semibold text-amber-900 tracking-tight">
-              Untuk Affiliator TikTok Shop, Shopee Video &amp; Reels
+              {siteContent.hero.badge}
             </span>
           </div>
 
           <h1 className="font-display text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-[1.15] max-w-3xl mx-auto text-balance">
-            Cukup 1 Screenshot Produk, Jadi Paket Konten Siap Rekam dalam 5 Detik.
+            {siteContent.hero.title}
           </h1>
 
           <p className="text-sm sm:text-lg text-slate-600 mt-4 sm:mt-5 max-w-2xl mx-auto leading-relaxed">
-            Berhenti buang waktu mikirin ide skrip. Unggah foto halaman produkmu, pilih karakter
-            pembeli, dan baca naskahnya langsung lewat Teleprompter bawaan di HP.
+            {siteContent.hero.subtitle}
           </p>
 
           <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -278,7 +269,7 @@ export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps)
               onClick={onOpenWorkspace}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 min-h-[52px] text-sm sm:text-base font-semibold text-white bg-[#111827] hover:bg-slate-800 active:scale-[0.98] rounded-2xl transition-all cursor-pointer shadow-md whitespace-nowrap"
             >
-              <span>✨ Klaim 3x Uji Coba Gratis</span>
+              <span>{siteContent.hero.ctaLabel}</span>
             </button>
           </div>
         </section>
@@ -407,37 +398,40 @@ export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps)
           </div>
         </section>
 
-        {/* 3. Keunggulan Utama (3 Kartu Kaca Ringkas) */}
+        {/* 3. Keunggulan Utama (Bento Grid 4 Kartu: 2x2 di HP, 4 Kolom di Desktop) */}
         <section id="keunggulan" className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
           <div className="text-center max-w-2xl mx-auto mb-8">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              Kenapa Affiliator Pakai KaryaAfiliasi?
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-balance">
+              {siteContent.features.sectionTitle}
             </h2>
             <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Dirancang khusus untuk mempercepat proses bikin video harian langsung dari genggaman HP.
+              {siteContent.features.sectionSubtitle}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            {FEATURE_CARDS.map((feature) => {
-              const Icon = feature.icon;
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {FEATURE_META.map((meta, idx) => {
+              const Icon = meta.icon;
+              const featureItem = siteContent.features.items[idx];
               return (
                 <article
-                  key={feature.number}
-                  className="bg-white/70 backdrop-blur-2xl border border-white/80 rounded-3xl p-6 shadow-[0_8px_32px_rgba(15,23,42,0.06)] flex flex-col gap-3.5"
+                  key={meta.number}
+                  className="bg-white/85 backdrop-blur-md border border-slate-200/70 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_32px_rgba(15,23,42,0.05)] flex flex-col gap-2.5 sm:gap-3.5"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-amber-800 tabular-nums">
-                      {feature.number}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-amber-700/90 tabular-nums">
+                      {meta.number}
                     </span>
-                    <div className="w-9 h-9 rounded-2xl bg-white/90 border border-slate-200/70 flex items-center justify-center text-slate-800">
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100/80 border border-slate-200/70 flex items-center justify-center text-slate-800 shrink-0">
                       <Icon className="w-4 h-4" />
                     </div>
                   </div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                    {feature.title}
+                  <h3 className="text-sm sm:text-base font-bold leading-snug text-slate-900 tracking-tight">
+                    {featureItem?.title}
                   </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">{feature.description}</p>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {featureItem?.description}
+                  </p>
                 </article>
               );
             })}
@@ -456,7 +450,7 @@ export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps)
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
-            {PRICING_PLANS.map((plan) => (
+            {pricingPlans.map((plan) => (
               <article
                 key={plan.id}
                 className={`rounded-3xl p-6 flex flex-col justify-between gap-6 transition-all ${
@@ -581,6 +575,16 @@ export function LandingPage({ onOpenWorkspace, onSelectPlan }: LandingPageProps)
             >
               Buka Aplikasi
             </button>
+            {safeWhatsappUrl && (
+              <a
+                href={safeWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+              >
+                Bantuan WhatsApp
+              </a>
+            )}
           </div>
           <span>© {new Date().getFullYear()} KaryaAfiliasi. Asisten Konten Kreator Lokal.</span>
         </div>

@@ -1,0 +1,144 @@
+import type { SiteContent, SiteContentFeatureItem } from '../types';
+
+export const ADMIN_EMAIL = 'krayonwarna.id@gmail.com';
+export const SITE_CONTENT_ROW_ID = 'landing_page';
+
+export const DEFAULT_SITE_CONTENT: SiteContent = {
+  hero: {
+    badge: 'Untuk Affiliator TikTok Shop, Shopee Video & Reels',
+    title: 'Cukup 1 Screenshot Produk, Jadi Paket Konten Siap Rekam dalam 5 Detik.',
+    subtitle:
+      'Berhenti buang waktu mikirin ide skrip. Unggah foto halaman produkmu, pilih karakter pembeli, dan baca naskahnya langsung lewat Teleprompter bawaan di HP.',
+    ctaLabel: '✨ Klaim 3x Uji Coba Gratis',
+  },
+  features: {
+    sectionTitle: 'Kenapa Affiliator Pakai KaryaAfiliasi?',
+    sectionSubtitle:
+      'Dirancang khusus untuk mempercepat proses bikin video harian langsung dari genggaman HP.',
+    items: [
+      {
+        title: 'Tanpa Ketik Manual',
+        description:
+          'Upload screenshot Shopee/TikTok, harga promo & keunggulan otomatis terbaca.',
+      },
+      {
+        title: 'Sesuai Karakter Pembeli',
+        description:
+          'Gaya bahasa otomatis menyesuaikan target usia (Gen Z, Mahasiswa, Pekerja, hingga Ibu Rumah Tangga).',
+      },
+      {
+        title: 'Teleprompter Studio',
+        description:
+          'Baca skrip langsung di layar HP dengan kecepatan gulir otomatis, anti-gagap saat rekaman.',
+      },
+      {
+        title: 'Anti-Shadowban & Siap Upload',
+        description:
+          'Deteksi kata sensitif TikTok/Shopee secara otomatis dan salin atau ekspor jadwal konten ke Excel (.csv).',
+      },
+    ],
+  },
+  pricing: {
+    plan15Name: 'Paket 15 Hari',
+    plan15Price: 'Rp39.000',
+    plan30Name: 'Paket 30 Hari',
+    plan30Price: 'Rp59.000',
+    plan30OriginalPrice: 'Rp99.000',
+  },
+  support: {
+    whatsappUrl: 'https://wa.me/6281234567890',
+  },
+};
+
+function asText(val: unknown, fallback: string): string {
+  return typeof val === 'string' && val.trim().length > 0 ? val.trim() : fallback;
+}
+
+export function sanitizeSafeHttpUrl(rawUrl: string | undefined | null): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const withProtocol =
+      /^https?:\/\//i.test(trimmed) || !trimmed.includes(':')
+        ? /^https?:\/\//i.test(trimmed)
+          ? trimmed
+          : `https://${trimmed}`
+        : trimmed;
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function normalizeSiteContent(raw: unknown): SiteContent {
+  if (!raw || typeof raw !== 'object') {
+    return DEFAULT_SITE_CONTENT;
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const heroObj =
+    obj.hero && typeof obj.hero === 'object' ? (obj.hero as Record<string, unknown>) : {};
+  const featuresObj =
+    obj.features && typeof obj.features === 'object'
+      ? (obj.features as Record<string, unknown>)
+      : {};
+  const pricingObj =
+    obj.pricing && typeof obj.pricing === 'object' ? (obj.pricing as Record<string, unknown>) : {};
+  const supportObj =
+    obj.support && typeof obj.support === 'object' ? (obj.support as Record<string, unknown>) : {};
+
+  const rawItems = Array.isArray(featuresObj.items) ? featuresObj.items : [];
+  const normalizeItem = (idx: number): SiteContentFeatureItem => {
+    const candidate =
+      rawItems[idx] && typeof rawItems[idx] === 'object'
+        ? (rawItems[idx] as Record<string, unknown>)
+        : {};
+    const def = DEFAULT_SITE_CONTENT.features.items[idx];
+    return {
+      title: asText(candidate.title, def.title),
+      description: asText(candidate.description, def.description),
+    };
+  };
+
+  const whatsappRaw =
+    typeof supportObj.whatsappUrl === 'string'
+      ? supportObj.whatsappUrl
+      : DEFAULT_SITE_CONTENT.support.whatsappUrl;
+
+  return {
+    hero: {
+      badge: asText(heroObj.badge, DEFAULT_SITE_CONTENT.hero.badge),
+      title: asText(heroObj.title, DEFAULT_SITE_CONTENT.hero.title),
+      subtitle: asText(heroObj.subtitle, DEFAULT_SITE_CONTENT.hero.subtitle),
+      ctaLabel: asText(heroObj.ctaLabel, DEFAULT_SITE_CONTENT.hero.ctaLabel),
+    },
+    features: {
+      sectionTitle: asText(
+        featuresObj.sectionTitle,
+        DEFAULT_SITE_CONTENT.features.sectionTitle
+      ),
+      sectionSubtitle: asText(
+        featuresObj.sectionSubtitle,
+        DEFAULT_SITE_CONTENT.features.sectionSubtitle
+      ),
+      items: [normalizeItem(0), normalizeItem(1), normalizeItem(2), normalizeItem(3)],
+    },
+    pricing: {
+      plan15Name: asText(pricingObj.plan15Name, DEFAULT_SITE_CONTENT.pricing.plan15Name),
+      plan15Price: asText(pricingObj.plan15Price, DEFAULT_SITE_CONTENT.pricing.plan15Price),
+      plan30Name: asText(pricingObj.plan30Name, DEFAULT_SITE_CONTENT.pricing.plan30Name),
+      plan30Price: asText(pricingObj.plan30Price, DEFAULT_SITE_CONTENT.pricing.plan30Price),
+      plan30OriginalPrice:
+        typeof pricingObj.plan30OriginalPrice === 'string'
+          ? pricingObj.plan30OriginalPrice.trim()
+          : DEFAULT_SITE_CONTENT.pricing.plan30OriginalPrice,
+    },
+    support: {
+      whatsappUrl: whatsappRaw.trim() ? sanitizeSafeHttpUrl(whatsappRaw) : '',
+    },
+  };
+}

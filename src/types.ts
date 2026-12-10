@@ -98,3 +98,37 @@ export interface AccountStatus {
   plan_type?: string | null;
 }
 
+export interface SiteContentFeatureItem {
+  title: string;
+  description: string;
+}
+
+export interface SiteContent {
+  hero: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    ctaLabel: string;
+  };
+  features: {
+    sectionTitle: string;
+    sectionSubtitle: string;
+    items: [
+      SiteContentFeatureItem,
+      SiteContentFeatureItem,
+      SiteContentFeatureItem,
+      SiteContentFeatureItem,
+    ];
+  };
+  pricing: {
+    plan15Name: string;
+    plan15Price: string;
+    plan30Name: string;
+    plan30Price: string;
+    plan30OriginalPrice: string;
+  };
+  support: {
+    whatsappUrl: string;
+  };
+}
+

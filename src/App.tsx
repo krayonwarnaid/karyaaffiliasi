@@ -21,16 +21,20 @@ import type {
   PlanType,
   PlatformFocus,
   SavedCampaign,
+  SiteContent,
   TargetCampaign,
 } from './types';
 import { DEFAULT_PERSONAS } from './data/presets';
+import { ADMIN_EMAIL, DEFAULT_SITE_CONTENT } from './data/siteContent';
 import { countWords, estimateReadingSeconds } from './utils/textAudit';
 import { downloadCampaignCsv, downloadCampaignJson } from './utils/csvExport';
 import {
+  fetchSiteContent,
   fetchUserSubscription,
   formatValidUntilShort,
   isSubscriptionActive,
   supabase,
+  upsertSiteContent,
 } from './lib/supabase';
 import {
   buildGenerateCampaignPayload,
@@ -52,6 +56,7 @@ import { GuidelinesView } from './components/GuidelinesView';
 import { LandingPage } from './components/LandingPage';
 import { AuthModal } from './components/AuthModal';
 import { UpgradeModal } from './components/UpgradeModal';
+import { AdminCmsModal } from './components/AdminCmsModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 type AppView = 'landing' | 'workspace';
@@ -76,6 +81,9 @@ export default function App() {
   const [selectedAudienceFilter, setSelectedAudienceFilter] = useState<string>('ALL');
 
   const [session, setSession] = useState<Session | null>(null);
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [showAdminCmsModal, setShowAdminCmsModal] = useState(false);
+  const [cmsSuccessToast, setCmsSuccessToast] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeInitialPlan, setUpgradeInitialPlan] = useState<PlanType>('30_days');
@@ -192,6 +200,18 @@ export default function App() {
       refreshSubscription(session.user.id);
     }
   }, [session?.user?.id, refreshSubscription]);
+
+  useEffect(() => {
+    let active = true;
+    fetchSiteContent().then((loaded) => {
+      if (active) {
+        setSiteContent(loaded);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeCampaignGroup = result?.[0] ?? null;
   const targetCampaigns = activeCampaignGroup?.campaigns_by_target ?? [];
@@ -612,10 +632,59 @@ export default function App() {
     </div>
   );
 
+  const isAdmin = (session?.user?.email || '').toLowerCase() === ADMIN_EMAIL;
+
+  const handleSaveSiteContent = async (
+    nextContent: SiteContent
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!isAdmin) {
+      return { ok: false, message: 'Hanya akun admin resmi yang dapat mengubah konten.' };
+    }
+    const res = await upsertSiteContent(nextContent);
+    if (res.errorMessage) {
+      return { ok: false, message: res.errorMessage };
+    }
+    setSiteContent(res.content);
+    const toast = 'Konten berhasil disimpan dan langsung dipublikasikan!';
+    setCmsSuccessToast(toast);
+    setTimeout(() => setCmsSuccessToast(null), 4000);
+    return { ok: true, message: toast };
+  };
+
+  const adminFloatingControls = isAdmin ? (
+    <>
+      {cmsSuccessToast && (
+        <div
+          role="status"
+          className="fixed top-20 right-4 z-50 max-w-sm bg-emerald-50/95 backdrop-blur-xl border border-emerald-200 rounded-2xl px-4 py-3 shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-emerald-900"
+        >
+          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{cmsSuccessToast}</span>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => setShowAdminCmsModal(true)}
+        className={`fixed left-4 z-40 inline-flex items-center gap-2 px-4 min-h-[44px] text-xs font-semibold text-slate-900 bg-white/90 hover:bg-white backdrop-blur-2xl border border-slate-200/80 shadow-[0_8px_28px_rgba(15,23,42,0.12)] rounded-full active:scale-[0.98] transition-all cursor-pointer ${
+          appView === 'workspace' ? 'bottom-24 md:bottom-5' : 'bottom-5'
+        }`}
+      >
+        <span>✏️ Edit Konten</span>
+      </button>
+      <AdminCmsModal
+        isOpen={showAdminCmsModal}
+        initialContent={siteContent}
+        onClose={() => setShowAdminCmsModal(false)}
+        onSave={handleSaveSiteContent}
+      />
+    </>
+  ) : null;
+
   if (appView === 'landing') {
     return (
       <>
         <LandingPage
+          siteContent={siteContent}
           onOpenWorkspace={handleRequestOpenWorkspace}
           onSelectPlan={handleRequestSelectPlan}
         />
@@ -623,6 +692,7 @@ export default function App() {
           isOpen={showAuthModal}
           onClose={() => setShowAuthModal(false)}
         />
+        {adminFloatingControls}
       </>
     );
   }
@@ -1068,11 +1138,14 @@ export default function App() {
 
       <UpgradeModal
         isOpen={showUpgradeModal}
+        siteContent={siteContent}
         initialPlan={upgradeInitialPlan}
         reasonQuotaExhausted={upgradeReasonQuota}
         onClose={() => setShowUpgradeModal(false)}
         onActivated={handleSubscriptionActivated}
       />
+
+      {adminFloatingControls}
     </div>
   );
 }

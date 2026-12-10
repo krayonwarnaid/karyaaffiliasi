@@ -1,5 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
-import type { AccountStatus } from '../types';
+import type { AccountStatus, SiteContent } from '../types';
+import {
+  DEFAULT_SITE_CONTENT,
+  normalizeSiteContent,
+  SITE_CONTENT_ROW_ID,
+} from '../data/siteContent';
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || 'https://trhsacyiutirdpispftl.supabase.co';
@@ -91,3 +96,42 @@ export async function fetchUserSubscription(userId: string): Promise<AccountStat
     plan_type: 'free',
   };
 }
+
+export async function fetchSiteContent(): Promise<SiteContent> {
+  try {
+    const { data, error } = await supabase
+      .from('site_content')
+      .select('content')
+      .eq('id', SITE_CONTENT_ROW_ID)
+      .maybeSingle();
+
+    if (error || !data?.content) {
+      return DEFAULT_SITE_CONTENT;
+    }
+
+    return normalizeSiteContent(data.content);
+  } catch {
+    return DEFAULT_SITE_CONTENT;
+  }
+}
+
+export async function upsertSiteContent(
+  content: SiteContent
+): Promise<{ content: SiteContent; errorMessage?: string }> {
+  const normalized = normalizeSiteContent(content);
+  const { error } = await supabase.from('site_content').upsert({
+    id: SITE_CONTENT_ROW_ID,
+    content: normalized,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    return {
+      content: normalized,
+      errorMessage: error.message || 'Gagal menyimpan perubahan ke database.',
+    };
+  }
+
+  return { content: normalized };
+}
+

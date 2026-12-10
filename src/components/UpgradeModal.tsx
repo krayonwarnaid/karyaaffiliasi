@@ -1,51 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Crown, KeyRound, Loader2, Sparkles, X } from 'lucide-react';
-import type { AccountStatus, PlanType } from '../types';
+import { Check, Crown, KeyRound, Loader2, MessageCircle, Sparkles, X } from 'lucide-react';
+import type { AccountStatus, PlanType, SiteContent } from '../types';
 import { formatValidUntilShort, normalizeAccountStatus, supabase } from '../lib/supabase';
+import { DEFAULT_SITE_CONTENT, sanitizeSafeHttpUrl } from '../data/siteContent';
 import { inspectEdgeFunctionError } from '../utils/aiScriptPrompt';
 
 interface UpgradeModalProps {
   isOpen: boolean;
+  siteContent?: SiteContent;
   initialPlan?: PlanType;
   reasonQuotaExhausted?: boolean;
   onClose: () => void;
   onActivated: (status: AccountStatus | null, message: string) => void;
 }
 
-const PLAN_OPTIONS: Array<{
-  id: PlanType;
-  name: string;
-  price: string;
-  originalPrice?: string;
-  badge?: string;
-  highlights: string[];
-}> = [
-  {
-    id: '15_days',
-    name: 'Paket 15 Hari',
-    price: 'Rp39.000',
-    highlights: [
-      'Akses Penuh 15 Hari Tanpa Batas Kuota',
-      'Semua Karakter & Usia Pembeli',
-      'Teleprompter Studio & Unduh Excel',
-    ],
-  },
-  {
-    id: '30_days',
-    name: 'Paket 30 Hari',
-    price: 'Rp59.000',
-    originalPrice: 'Rp99.000',
-    badge: 'Paling Hemat • Best Value',
-    highlights: [
-      'Akses Penuh 30 Hari Tanpa Batas Kuota',
-      'Simpan Riwayat Tanpa Batas',
-      'Prioritas Kecepatan & Bonus Fitur Baru',
-    ],
-  },
-];
-
 export function UpgradeModal({
   isOpen,
+  siteContent = DEFAULT_SITE_CONTENT,
   initialPlan = '30_days',
   reasonQuotaExhausted = false,
   onClose,
@@ -58,6 +29,39 @@ export function UpgradeModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const planOptions: Array<{
+    id: PlanType;
+    name: string;
+    price: string;
+    originalPrice?: string;
+    badge?: string;
+    highlights: string[];
+  }> = [
+    {
+      id: '15_days',
+      name: siteContent.pricing.plan15Name,
+      price: siteContent.pricing.plan15Price,
+      highlights: [
+        'Akses Penuh 15 Hari Tanpa Batas Kuota',
+        'Semua Karakter & Usia Pembeli',
+        'Teleprompter Studio & Unduh Excel',
+      ],
+    },
+    {
+      id: '30_days',
+      name: siteContent.pricing.plan30Name,
+      price: siteContent.pricing.plan30Price,
+      originalPrice: siteContent.pricing.plan30OriginalPrice || undefined,
+      badge: 'Paling Hemat • Best Value',
+      highlights: [
+        'Akses Penuh 30 Hari Tanpa Batas Kuota',
+        'Simpan Riwayat Tanpa Batas',
+        'Prioritas Kecepatan & Bonus Fitur Baru',
+      ],
+    },
+  ];
+  const safeWhatsappUrl = sanitizeSafeHttpUrl(siteContent.support.whatsappUrl);
+
   useEffect(() => {
     if (isOpen) {
       setSelectedPlan(initialPlan);
@@ -68,7 +72,7 @@ export function UpgradeModal({
 
   if (!isOpen) return null;
 
-  const currentPlanInfo = PLAN_OPTIONS.find((p) => p.id === selectedPlan) || PLAN_OPTIONS[1];
+  const currentPlanInfo = planOptions.find((p) => p.id === selectedPlan) || planOptions[1];
 
   const handleSimulatePayment = async () => {
     setIsSubmitting(true);
@@ -259,7 +263,7 @@ export function UpgradeModal({
             {activeTab === 'simulate' ? (
               <div className="mt-4 flex flex-col gap-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {PLAN_OPTIONS.map((plan) => {
+                  {planOptions.map((plan) => {
                     const isSelected = selectedPlan === plan.id;
                     return (
                       <button
@@ -362,6 +366,20 @@ export function UpgradeModal({
                   )}
                 </button>
               </form>
+            )}
+
+            {safeWhatsappUrl && (
+              <div className="mt-4 pt-3 border-t border-slate-200/60 text-center">
+                <a
+                  href={safeWhatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Butuh bantuan pembayaran atau aktivasi? Hubungi Admin via WhatsApp</span>
+                </a>
+              </div>
             )}
           </>
         )}
