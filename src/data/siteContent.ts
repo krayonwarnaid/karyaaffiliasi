@@ -35,6 +35,9 @@ export const DEFAULT_PLAN_30_FEATURES: string[] = [
   'Prioritas Akses Pembaruan AI Terbaru — selalu selangkah di depan kompetitor manual',
 ];
 
+export const DEFAULT_WINME_LINK_15 = 'https://winme.id/bayaronline/pl/INV-20261211-237785';
+export const DEFAULT_WINME_LINK_30 = 'https://winme.id/bayaronline/pl/INV-20261211-237786';
+
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   hero_image_url: DEFAULT_HERO_IMAGE_URL,
   hero: {
@@ -89,6 +92,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     trial_subtitle: DEFAULT_TRIAL_SUBTITLE,
     trialFeatures: DEFAULT_TRIAL_FEATURES,
     trial_features: DEFAULT_TRIAL_FEATURES,
+    winme_link_15: DEFAULT_WINME_LINK_15,
+    winme_link_30: DEFAULT_WINME_LINK_30,
   },
   trial_subtitle: DEFAULT_TRIAL_SUBTITLE,
   trial_features: DEFAULT_TRIAL_FEATURES,
@@ -96,6 +101,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   plan_15_features: DEFAULT_PLAN_15_FEATURES,
   plan_30_subtitle: DEFAULT_PLAN_30_SUBTITLE,
   plan_30_features: DEFAULT_PLAN_30_FEATURES,
+  winme_link_15: DEFAULT_WINME_LINK_15,
+  winme_link_30: DEFAULT_WINME_LINK_30,
   support: {
     whatsappUrl: 'https://wa.me/6281234567890',
   },
@@ -309,5 +316,7 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
       obj.plan_30_features || obj.plan30Features || pricingObj.plan_30_features || pricingObj.plan30Features,
       DEFAULT_PLAN_30_FEATURES
     ),
+    winme_link_15: sanitizeSafeHttpUrl(asText(obj.winme_link_15 || pricingObj.winme_link_15, DEFAULT_WINME_LINK_15)) || DEFAULT_WINME_LINK_15,
+    winme_link_30: sanitizeSafeHttpUrl(asText(obj.winme_link_30 || pricingObj.winme_link_30, DEFAULT_WINME_LINK_30)) || DEFAULT_WINME_LINK_30,
   };
 }

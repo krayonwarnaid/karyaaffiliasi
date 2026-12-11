@@ -340,18 +340,21 @@ export function UpgradeModal({
 
                 <button
                   type="button"
-                  disabled={isSubmitting}
-                  onClick={handleSimulatePayment}
-                  className="w-full min-h-[50px] px-5 bg-[#111827] hover:bg-slate-800 disabled:opacity-70 text-white text-sm font-semibold rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  onClick={() => {
+                    localStorage.setItem('pending_package_name', currentPlanInfo.name);
+                    localStorage.setItem('pending_package_days', selectedPlan === '15_days' ? '15' : '30');
+                    
+                    const defaultWinme15 = 'https://winme.id/bayaronline/pl/INV-20261211-237785';
+                    const defaultWinme30 = 'https://winme.id/bayaronline/pl/INV-20261211-237786';
+                    const link15 = siteContent.winme_link_15 || siteContent.pricing?.winme_link_15 || defaultWinme15;
+                    const link30 = siteContent.winme_link_30 || siteContent.pricing?.winme_link_30 || defaultWinme30;
+                    const targetUrl = selectedPlan === '15_days' ? link15 : link30;
+
+                    window.location.href = targetUrl;
+                  }}
+                  className="w-full min-h-[52px] px-5 bg-gradient-to-r from-rose-600 via-pink-600 to-purple-700 hover:from-rose-500 hover:via-pink-500 hover:to-purple-600 text-white text-sm font-bold rounded-2xl active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-rose-500/30 hover:shadow-xl hover:shadow-rose-500/40 whitespace-nowrap"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                      <span>Mengaktifkan Paket...</span>
-                    </>
-                  ) : (
-                    <span>Konfirmasi Simulasi Pembayaran</span>
-                  )}
+                  <span>Lanjut Bayar Sekarang (QRIS / E-Wallet) →</span>
                 </button>
               </div>
             ) : (

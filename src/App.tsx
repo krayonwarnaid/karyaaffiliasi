@@ -57,6 +57,7 @@ import { LandingPage } from './components/LandingPage';
 import { AuthModal } from './components/AuthModal';
 import { UpgradeModal } from './components/UpgradeModal';
 import { AdminCmsModal } from './components/AdminCmsModal';
+import { SuccessRedirectPage } from './components/SuccessRedirectPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 type AppView = 'landing' | 'workspace';
@@ -75,6 +76,10 @@ class QuotaExhaustedError extends Error {
 }
 
 export default function App() {
+  const [isSuccessRedirect, setIsSuccessRedirect] = useState(() => {
+    return window.location.pathname === '/berhasil';
+  });
+
   const [appView, setAppView] = useState<AppView>('landing');
   const [activeSection, setActiveSection] = useState<TopSection>('generator');
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('cards');
@@ -679,6 +684,20 @@ export default function App() {
       />
     </>
   ) : null;
+
+  if (isSuccessRedirect) {
+    return (
+      <SuccessRedirectPage
+        siteContent={siteContent}
+        userEmail={session?.user?.email}
+        onGoToDashboard={() => {
+          window.history.pushState({}, '', '/');
+          setIsSuccessRedirect(false);
+          setAppView('workspace');
+        }}
+      />
+    );
+  }
 
   if (appView === 'landing') {
     return (

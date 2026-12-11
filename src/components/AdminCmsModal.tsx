@@ -20,10 +20,13 @@ import {
   DEFAULT_SITE_CONTENT,
   DEFAULT_TRIAL_FEATURES,
   DEFAULT_TRIAL_SUBTITLE,
+  DEFAULT_WINME_LINK_15,
+  DEFAULT_WINME_LINK_30,
   normalizeSiteContent,
   sanitizeSafeHttpUrl,
   sanitizeSafeImageSrc,
 } from '../data/siteContent';
+import { supabase } from '../lib/supabase';
 
 interface AdminCmsModalProps {
   isOpen: boolean;
@@ -39,9 +42,47 @@ export function AdminCmsModal({
   onSave,
 }: AdminCmsModalProps) {
   const [formData, setFormData] = useState<SiteContent>(() => normalizeSiteContent(initialContent));
+  const [adminModalTab, setAdminModalTab] = useState<'cms' | 'activate'>('cms');
+  const [targetEmail, setTargetEmail] = useState('');
+  const [isActivatingUser, setIsActivatingUser] = useState(false);
+  const [activateMsg, setActivateMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const handleAdminActivateUser = async (planType: '15_days' | '30_days') => {
+    const email = targetEmail.trim();
+    if (!email || !email.includes('@')) {
+      setActivateMsg({ ok: false, text: 'Masukkan alamat email pelanggan yang valid terlebih dahulu.' });
+      return;
+    }
+
+    setIsActivatingUser(true);
+    setActivateMsg(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('activate-subscription', {
+        body: { mode: 'admin_activate', email, plan_type: planType },
+      });
+
+      if (error) {
+        throw new Error(error.message || 'Gagal mengaktivasi paket untuk pelanggan ini.');
+      }
+
+      const planName = planType === '15_days' ? 'Paket 15 Hari (SITARGET)' : 'Paket 30 Hari (SIAKTIF)';
+      setActivateMsg({
+        ok: true,
+        text: `Sukses! ${planName} berhasil diaktifkan untuk ${email}.`,
+      });
+      setTargetEmail('');
+    } catch (err) {
+      setActivateMsg({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Gagal memproses aktivasi.',
+      });
+    } finally {
+      setIsActivatingUser(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -242,6 +283,19 @@ export function AdminCmsModal({
       formData.plan_30_subtitle ||
       DEFAULT_PLAN_30_SUBTITLE;
 
+    const winme15 =
+      sanitizeSafeHttpUrl(
+        formData.winme_link_15 ||
+          formData.pricing?.winme_link_15 ||
+          DEFAULT_WINME_LINK_15
+      ) || DEFAULT_WINME_LINK_15;
+    const winme30 =
+      sanitizeSafeHttpUrl(
+        formData.winme_link_30 ||
+          formData.pricing?.winme_link_30 ||
+          DEFAULT_WINME_LINK_30
+      ) || DEFAULT_WINME_LINK_30;
+
     const cleanTrial = getFeatureList('trial_features').filter((x) => x.trim().length > 0);
     const cleanPlan15 = getFeatureList('plan_15_features').filter((x) => x.trim().length > 0);
     const cleanPlan30 = getFeatureList('plan_30_features').filter((x) => x.trim().length > 0);
@@ -249,6 +303,8 @@ export function AdminCmsModal({
     const payload: SiteContent = {
       ...formData,
       hero_image_url: safeHeroImg || DEFAULT_HERO_IMAGE_URL,
+      winme_link_15: winme15,
+      winme_link_30: winme30,
       pricing: {
         ...formData.pricing,
         trial_subtitle: trialSub,
@@ -263,6 +319,8 @@ export function AdminCmsModal({
         plan30Subtitle: plan30Sub,
         plan_30_features: cleanPlan30.length > 0 ? cleanPlan30 : DEFAULT_PLAN_30_FEATURES,
         plan30Features: cleanPlan30.length > 0 ? cleanPlan30 : DEFAULT_PLAN_30_FEATURES,
+        winme_link_15: winme15,
+        winme_link_30: winme30,
       },
       trial_subtitle: trialSub,
       trial_features: cleanTrial.length > 0 ? cleanTrial : DEFAULT_TRIAL_FEATURES,
@@ -332,27 +390,128 @@ export function AdminCmsModal({
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-5">
-          {successMsg && (
-            <div
-              role="status"
-              className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-medium flex items-center gap-2.5"
-            >
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{successMsg}</span>
-            </div>
-          )}
+        {/* Modal Tabs: CMS vs Aktivasi Pelanggan */}
+        <div className="px-5 sm:px-6 pt-3 bg-white/80 border-b border-slate-200/60 flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAdminModalTab('cms')}
+            className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer border-b-2 ${
+              adminModalTab === 'cms'
+                ? 'bg-purple-50 text-purple-900 border-purple-600'
+                : 'text-slate-600 hover:text-slate-900 border-transparent'
+            }`}
+          >
+            Edit Konten CMS
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminModalTab('activate')}
+            className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer border-b-2 ${
+              adminModalTab === 'activate'
+                ? 'bg-amber-50 text-amber-950 border-amber-600'
+                : 'text-slate-600 hover:text-slate-900 border-transparent'
+            }`}
+          >
+            Aktivasi Pelanggan (Admin)
+          </button>
+        </div>
 
-          {errorMsg && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm font-medium flex items-center gap-2.5"
-            >
-              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-              <span>{errorMsg}</span>
+        {adminModalTab === 'activate' ? (
+          <div className="p-5 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-5 bg-[#F8FAFC]">
+            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm flex flex-col gap-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+                  Panel Aktivasi Masa Aktif Pelanggan
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  Masukkan email akun pelanggan yang telah melakukan pembayaran Winme untuk mengaktifkan akses Pro secara instan.
+                </p>
+              </div>
+
+              {activateMsg && (
+                <div
+                  role="status"
+                  className={`p-3.5 rounded-2xl border text-xs sm:text-sm font-medium flex items-center gap-2.5 ${
+                    activateMsg.ok
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  {activateMsg.ok ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                  )}
+                  <span>{activateMsg.text}</span>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="admin-target-email" className={labelClass}>
+                  Email Pelanggan Terdaftar
+                </label>
+                <input
+                  id="admin-target-email"
+                  type="email"
+                  value={targetEmail}
+                  onChange={(e) => setTargetEmail(e.target.value)}
+                  placeholder="kreator@gmail.com"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isActivatingUser || !targetEmail.trim()}
+                  onClick={() => handleAdminActivateUser('15_days')}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-purple-700 hover:bg-purple-600 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-md shadow-purple-700/20 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  {isActivatingUser ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <Plus className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>+ Aktifkan 15 Hari (SITARGET)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isActivatingUser || !targetEmail.trim()}
+                  onClick={() => handleAdminActivateUser('30_days')}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-md shadow-amber-600/20 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  {isActivatingUser ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <Plus className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>+ Aktifkan 30 Hari (SIAKTIF)</span>
+                </button>
+              </div>
             </div>
-          )}
+          </div>
+        ) : (
+          <div className="p-5 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-5">
+            {successMsg && (
+              <div
+                role="status"
+                className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-medium flex items-center gap-2.5"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm font-medium flex items-center gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
           {/* 1. Hero Section */}
           <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
@@ -508,8 +667,55 @@ export function AdminCmsModal({
           {/* 03. Pengaturan Harga Paket */}
           <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200/60 pb-2">
-              03. Pengaturan Harga Paket
+              03. Pengaturan Harga Paket &amp; Winme Payment
             </h3>
+
+            {/* Konfigurasi Link Winme Payment */}
+            <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex flex-col gap-3.5">
+              <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                Konfigurasi Link Winme Payment
+              </span>
+              <div>
+                <label htmlFor="cms-winme-15" className={labelClass}>
+                  URL Winme Paket 15 Hari (SITARGET)
+                </label>
+                <input
+                  id="cms-winme-15"
+                  type="url"
+                  required
+                  value={formData.winme_link_15 ?? formData.pricing?.winme_link_15 ?? DEFAULT_WINME_LINK_15}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData((prev) => ({
+                      ...prev,
+                      winme_link_15: val,
+                      pricing: { ...prev.pricing, winme_link_15: val },
+                    }));
+                  }}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="cms-winme-30" className={labelClass}>
+                  URL Winme Paket 30 Hari (SIAKTIF)
+                </label>
+                <input
+                  id="cms-winme-30"
+                  type="url"
+                  required
+                  value={formData.winme_link_30 ?? formData.pricing?.winme_link_30 ?? DEFAULT_WINME_LINK_30}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFormData((prev) => ({
+                      ...prev,
+                      winme_link_30: val,
+                      pricing: { ...prev.pricing, winme_link_30: val },
+                    }));
+                  }}
+                  className={inputClass}
+                />
+              </div>
+            </div>
 
             {/* Input Harga & Nama Paket 15 Hari & 30 Hari */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80">
@@ -845,6 +1051,7 @@ export function AdminCmsModal({
             </div>
           </section>
         </div>
+        )}
 
         {/* Sticky Modal Footer */}
         <div className="px-5 sm:px-6 py-4 bg-white/90 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2.5 shrink-0">

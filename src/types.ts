@@ -139,6 +139,8 @@ export interface SiteContent {
     trial_subtitle?: string;
     trialFeatures?: string[];
     trial_features?: string[];
+    winme_link_15?: string;
+    winme_link_30?: string;
   };
   support: {
     whatsappUrl: string;
@@ -150,5 +152,7 @@ export interface SiteContent {
   plan_15_features?: string[];
   plan_30_subtitle?: string;
   plan_30_features?: string[];
+  winme_link_15?: string;
+  winme_link_30?: string;
 }
 
