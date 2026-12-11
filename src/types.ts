@@ -127,9 +127,11 @@ export interface SiteContent {
     plan30Name: string;
     plan30Price: string;
     plan30OriginalPrice: string;
+    trialFeatures: string[];
   };
   support: {
     whatsappUrl: string;
   };
+  about_description?: string;
 }
 

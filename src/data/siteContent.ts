@@ -47,10 +47,17 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     plan30Name: 'Paket 30 Hari',
     plan30Price: 'Rp59.000',
     plan30OriginalPrice: 'Rp99.000',
+    trialFeatures: [
+      '3x Token Generate Penuh',
+      'Bebas Tagihan & Tanpa Auto-Debet',
+      'Langsung Pakai Cukup Login Google',
+    ],
   },
   support: {
     whatsappUrl: 'https://wa.me/6281234567890',
   },
+  about_description:
+    'KaryaAfiliasi dibangun untuk membantu kreator TikTok Shop, Shopee Video, IG Reels, dan YouTube Shorts mengubah 1 screenshot produk menjadi paket konten siap rekam (Hook, Skrip Teleprompter, & Caption) dalam hitungan detik—langsung dari HP tanpa perlu skill copywriting.',
 };
 
 function asText(val: unknown, fallback: string): string {
@@ -171,9 +178,16 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
         typeof pricingObj.plan30OriginalPrice === 'string'
           ? pricingObj.plan30OriginalPrice.trim()
           : DEFAULT_SITE_CONTENT.pricing.plan30OriginalPrice,
+      trialFeatures: Array.isArray(pricingObj.trialFeatures)
+        ? pricingObj.trialFeatures.map((f, i) => asText(f, DEFAULT_SITE_CONTENT.pricing.trialFeatures[i] || ''))
+        : DEFAULT_SITE_CONTENT.pricing.trialFeatures,
     },
     support: {
       whatsappUrl: whatsappRaw.trim() ? sanitizeSafeHttpUrl(whatsappRaw) : '',
     },
+    about_description: asText(
+      obj.about_description,
+      DEFAULT_SITE_CONTENT.about_description || ''
+    ),
   };
 }

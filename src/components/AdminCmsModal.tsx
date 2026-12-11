@@ -76,6 +76,17 @@ export function AdminCmsModal({
     }));
   };
 
+  const updateTrialFeature = (index: number, value: string) => {
+    setFormData((prev) => {
+      const nextFeatures = [...(prev.pricing.trialFeatures || ['3x Token Generate Penuh', 'Bebas Tagihan & Tanpa Auto-Debet', 'Langsung Pakai Cukup Login Google'])];
+      nextFeatures[index] = value;
+      return {
+        ...prev,
+        pricing: { ...prev.pricing, trialFeatures: nextFeatures },
+      };
+    });
+  };
+
   const handleResetDefaults = () => {
     setFormData(DEFAULT_SITE_CONTENT);
     setErrorMsg(null);
@@ -416,13 +427,58 @@ export function AdminCmsModal({
                 />
               </div>
             </div>
+
+            <div className="pt-2 border-t border-slate-200/60 mt-1">
+              <label className={labelClass}>Poin Fitur Kartu Uji Coba (Rp0)</label>
+              <div className="flex flex-col gap-2.5 mt-1">
+                {((formData.pricing.trialFeatures && formData.pricing.trialFeatures.length > 0)
+                  ? formData.pricing.trialFeatures
+                  : ['3x Token Generate Penuh', 'Bebas Tagihan & Tanpa Auto-Debet', 'Langsung Pakai Cukup Login Google']
+                ).map((feat, fIdx) => (
+                  <input
+                    key={fIdx}
+                    type="text"
+                    required
+                    value={feat}
+                    onChange={(e) => updateTrialFeature(fIdx, e.target.value)}
+                    placeholder={`Poin ${fIdx + 1}`}
+                    className={inputClass}
+                  />
+                ))}
+              </div>
+            </div>
           </section>
 
-          {/* 4. Link WhatsApp Bantuan / Admin */}
+          {/* 04. Tentang Aplikasi */}
+          <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200/60 pb-2">
+              04. Deskripsi Tentang Aplikasi
+            </h3>
+            <div>
+              <label htmlFor="cms-about-desc" className={labelClass}>
+                Deskripsi Pop-up Tentang Aplikasi
+              </label>
+              <textarea
+                id="cms-about-desc"
+                rows={3}
+                required
+                value={formData.about_description || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    about_description: e.target.value,
+                  }))
+                }
+                className={inputClass}
+              />
+            </div>
+          </section>
+
+          {/* 5. Link WhatsApp Bantuan / Admin */}
           <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200/60 pb-2 flex items-center gap-2">
               <MessageCircle className="w-4 h-4 text-emerald-600" />
-              <span>04. Link WhatsApp Bantuan / Admin</span>
+              <span>05. Link WhatsApp Bantuan / Admin</span>
             </h3>
             <div>
               <label htmlFor="cms-wa-url" className={labelClass}>

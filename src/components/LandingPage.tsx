@@ -5,11 +5,9 @@ import {
   ChevronDown,
   Copy,
   HelpCircle,
+  Menu,
   Package,
-  ShieldCheck,
-  Smartphone,
-  Users,
-  Video,
+  X,
 } from 'lucide-react';
 import type { PlanType, SiteContent } from '../types';
 import {
@@ -83,11 +81,106 @@ const MINI_DEMO_ITEMS: MiniDemoItem[] = [
   },
 ];
 
+function FeatureIcon01() {
+  return (
+    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="scBg" x1="6" y1="8" x2="42" y2="40" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#faf5ff"/>
+          <stop offset="1" stopColor="#f3e8ff"/>
+        </linearGradient>
+        <linearGradient id="laser" x1="6" y1="0" x2="42" y2="0" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ec4899" stopOpacity="0.1"/>
+          <stop offset="0.5" stopColor="#9333ea" stopOpacity="0.9"/>
+          <stop offset="1" stopColor="#ec4899" stopOpacity="0.1"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="8" width="36" height="32" rx="6" fill="url(#scBg)" stroke="#c084fc" strokeWidth="2"/>
+      <path d="M12 17h24M12 25h16M12 33h10" stroke="#d8b4fe" strokeWidth="2" strokeLinecap="round"/>
+      <rect x="6" y="15" width="36" height="5" fill="url(#laser)" className="animate-pulse" />
+      <circle cx="36" cy="12" r="2.5" fill="#f59e0b" className="animate-ping" style={{animationDuration: '2s'}}/>
+    </svg>
+  );
+}
+
+function FeatureIcon02() {
+  return (
+    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gPurp" x1="8" y1="8" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#9333ea"/>
+          <stop offset="1" stopColor="#7e22ce"/>
+        </linearGradient>
+        <linearGradient id="gPink" x1="18" y1="18" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ec4899"/>
+          <stop offset="1" stopColor="#be185d"/>
+        </linearGradient>
+        <linearGradient id="gGold" x1="14" y1="26" x2="38" y2="44" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#fbbf24"/>
+          <stop offset="1" stopColor="#d97706"/>
+        </linearGradient>
+      </defs>
+      <path d="M8 12a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-6l-5 4v-4h-3a4 4 0 0 1-4-4v-10z" fill="url(#gPurp)" className="animate-bounce" style={{animationDuration: '3s'}} />
+      <circle cx="15" cy="17" r="1.5" fill="#fff"/>
+      <circle cx="21" cy="17" r="1.5" fill="#fff"/>
+      <path d="M18 22a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4 3v-3h-3a3 3 0 0 1-3-3v-8z" fill="url(#gPink)" className="animate-bounce" style={{animationDuration: '2.5s', animationDelay: '0.4s'}} />
+      <circle cx="38" cy="14" r="5" fill="url(#gGold)" className="animate-pulse" style={{animationDuration: '2s'}} />
+      <path d="M36 14l1.5 1.5L41 12" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
+function FeatureIcon03() {
+  return (
+    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="phoneBg" x1="10" y1="4" x2="38" y2="44" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#1e1b4b"/>
+          <stop offset="1" stopColor="#312e81"/>
+        </linearGradient>
+        <linearGradient id="scrLine" x1="14" y1="0" x2="34" y2="0" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#f43f5e"/>
+          <stop offset="0.5" stopColor="#c084fc"/>
+          <stop offset="1" stopColor="#38bdf8"/>
+        </linearGradient>
+      </defs>
+      <rect x="11" y="4" width="26" height="40" rx="5" fill="url(#phoneBg)" stroke="#818cf8" strokeWidth="2"/>
+      <rect x="15" y="10" width="18" height="24" rx="2" fill="#0f172a"/>
+      <path d="M18 15h12M18 20h10M18 25h12M18 30h8" stroke="url(#scrLine)" strokeWidth="2" strokeLinecap="round" className="animate-pulse" />
+      <circle cx="24" cy="7" r="1.5" fill="#475569"/>
+      <circle cx="31" cy="13" r="2" fill="#f43f5e" className="animate-ping" style={{animationDuration: '1.5s'}}/>
+    </svg>
+  );
+}
+
+function FeatureIcon04() {
+  return (
+    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="shieldGrad" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#7e22ce"/>
+          <stop offset="0.5" stopColor="#6366f1"/>
+          <stop offset="1" stopColor="#4f46e5"/>
+        </linearGradient>
+        <linearGradient id="glow" x1="24" y1="12" x2="24" y2="36" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#fbbf24"/>
+          <stop offset="1" stopColor="#10b981"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 6l16 6v10c0 10-7 18-16 22-9-4-16-12-16-22V12l16-6z" fill="url(#shieldGrad)" stroke="#c084fc" strokeWidth="2"/>
+      <path d="M24 10l12 4.5v8.5c0 7.5-5.2 13.5-12 16.5-6.8-3-12-9-12-16.5v-8.5L24 10z" fill="#000" fillOpacity="0.15"/>
+      <path d="M17 24l5 5 10-10" stroke="url(#glow)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="animate-pulse" style={{animationDuration: '2.5s'}}/>
+    </svg>
+  );
+}
+
+const FEATURE_ICONS = [FeatureIcon01, FeatureIcon02, FeatureIcon03, FeatureIcon04] as const;
+
 const FEATURE_META = [
-  { number: '01.', icon: Smartphone },
-  { number: '02.', icon: Users },
-  { number: '03.', icon: Video },
-  { number: '04.', icon: ShieldCheck },
+  { number: '01.' },
+  { number: '02.' },
+  { number: '03.' },
+  { number: '04.' },
 ] as const;
 
 interface PricingPlan {
@@ -158,6 +251,8 @@ export function LandingPage({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [mascotMounted, setMascotMounted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
 
   const heroImageUrl =
     sanitizeSafeImageSrc(siteContent.hero_image_url, DEFAULT_HERO_IMAGE_URL) ||
@@ -179,11 +274,13 @@ export function LandingPage({
       name: 'Uji Coba',
       price: 'Rp0',
       subtitle: 'Coba langsung kualitas skrip jualan tanpa biaya.',
-      features: [
-        '3x Token Generate Penuh',
-        'Tanpa Kartu Kredit',
-        'Langsung Coba Fitur Screenshot & Teleprompter',
-      ],
+      features: siteContent.pricing.trialFeatures && siteContent.pricing.trialFeatures.length > 0
+        ? siteContent.pricing.trialFeatures
+        : [
+            '3x Token Generate Penuh',
+            'Bebas Tagihan & Tanpa Auto-Debet',
+            'Langsung Pakai Cukup Login Google',
+          ],
       ctaLabel: 'Mulai Uji Coba Gratis',
     },
     {
@@ -264,13 +361,23 @@ export function LandingPage({
 
       {/* Top Navigation Header (Top Bar Contract: 3 zones) */}
       <header className="sticky top-0 z-30 bg-white/75 backdrop-blur-2xl border-b border-white/80 shadow-[0_1px_16px_rgba(15,23,42,0.04)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          <a
-            href="#beranda"
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
-          >
-            KaryaAfiliasi
-          </a>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="md:hidden w-9 h-9 rounded-full bg-white/85 border border-slate-200/80 text-slate-700 hover:bg-slate-100 flex items-center justify-center shadow-sm transition-colors shrink-0 cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <a
+              href="#beranda"
+              className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap"
+            >
+              KaryaAfiliasi
+            </a>
+          </div>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
             <a
@@ -291,12 +398,13 @@ export function LandingPage({
             >
               Harga
             </a>
-            <a
-              href="#faq"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={() => setIsAboutModalOpen(true)}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 bg-transparent border-none cursor-pointer text-sm font-medium text-slate-600"
             >
-              FAQ
-            </a>
+              Tentang Aplikasi
+            </button>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -320,6 +428,87 @@ export function LandingPage({
           </div>
         </div>
       </header>
+
+      {/* Mobile Slide-over Drawer */}
+      {mobileMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 md:hidden bg-slate-900/20 backdrop-blur-xs flex justify-start"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="w-72 max-w-[80vw] h-full bg-white/95 backdrop-blur-xl border-r border-slate-200 p-6 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-300"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between pb-5 border-b border-slate-200/85">
+                <span className="font-display text-base font-bold text-slate-900 tracking-tight">
+                  KaryaAfiliasi
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Tutup menu"
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <nav className="flex flex-col gap-4 mt-6 text-sm font-semibold text-slate-700">
+                <a
+                  href="#demo"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2.5 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                >
+                  Lihat Demo
+                </a>
+                <a
+                  href="#keunggulan"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2.5 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                >
+                  Keunggulan
+                </a>
+                <a
+                  href="#harga"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2.5 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                >
+                  Harga
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setIsAboutModalOpen(true);
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer bg-transparent border-none text-sm font-semibold text-slate-700"
+                >
+                  Tentang Aplikasi
+                </button>
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200/85 flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenWorkspace();
+                }}
+                className="w-full inline-flex items-center justify-center px-4 py-3 text-sm font-bold text-white bg-[#111827] hover:bg-slate-800 rounded-2xl shadow-sm cursor-pointer"
+              >
+                Buka Aplikasi Sekarang
+              </button>
+              <p className="text-[11px] text-slate-400 text-center">
+                © {new Date().getFullYear()} KaryaAfiliasi
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="relative z-10 flex-1">
         {/* 1. Hero Section */}
@@ -402,9 +591,9 @@ export function LandingPage({
                 </p>
               </div>
 
-              {/* 3 Product Photo Cards (Initially Grayscale, Full Color on Click with Staggered Reveal) */}
+              {/* 3 Product Photo Cards (Full Color, Vibrant Scale-Up & Focus States) */}
               <div
-                className="grid grid-cols-3 gap-3 sm:gap-4 mt-6"
+                className="grid grid-cols-3 gap-3 sm:gap-4 mt-6 py-2"
                 role="group"
                 aria-label="Pilih foto produk contoh"
               >
@@ -414,10 +603,10 @@ export function LandingPage({
                   const isBroken = Boolean(brokenImages[item.id]);
 
                   const visualStateClass = !hasSelection
-                    ? 'grayscale opacity-75 hover:opacity-100 border border-slate-200/60 bg-white/80 hover:border-slate-300 shadow-xs'
+                    ? 'opacity-100 scale-100 hover:scale-[1.03] active:scale-95 border border-slate-200/60 bg-white/90 hover:border-slate-300 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
                     : isSelected
-                      ? 'grayscale-0 opacity-100 border border-purple-400/50 bg-white shadow-[0_10px_28px_-6px_rgba(126,34,206,0.18)] -translate-y-0.5 scale-[1.02] z-10'
-                      : 'border border-slate-200/60 bg-white/75 grayscale opacity-65 hover:opacity-90';
+                      ? 'scale-105 -translate-y-1 bg-white border border-purple-400/50 shadow-[0_12px_28px_-6px_rgba(126,34,206,0.18)] z-10 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                      : 'scale-[0.97] opacity-75 hover:opacity-100 hover:scale-100 border border-slate-200/60 bg-white/75 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]';
 
                   return (
                     <ScrollReveal key={item.id} direction="up" delay={demoIdx * 100}>
@@ -622,20 +811,20 @@ export function LandingPage({
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {FEATURE_META.map((meta, idx) => {
-              const Icon = meta.icon;
+              const IconComp = FEATURE_ICONS[idx];
               const featureItem = siteContent.features.items[idx];
               const slideDir = idx % 2 === 0 ? 'left' : 'right';
               return (
                 <ScrollReveal key={meta.number} direction={slideDir} delay={idx * 90}>
                   <article
-                    className="h-full bg-white/85 backdrop-blur-md border border-slate-200/70 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_32px_rgba(15,23,42,0.05)] flex flex-col gap-2.5 sm:gap-3.5"
+                    className="h-full group bg-white/85 backdrop-blur-md border border-slate-200/70 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_32px_rgba(15,23,42,0.05)] flex flex-col gap-2.5 sm:gap-3.5 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-purple-300/60 active:scale-[0.98]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-bold text-amber-700/90 tabular-nums">
                         {meta.number}
                       </span>
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100/80 border border-slate-200/70 flex items-center justify-center text-slate-800 shrink-0">
-                        <Icon className="w-4 h-4" />
+                      <div className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
+                        <IconComp />
                       </div>
                     </div>
                     <h3 className="text-sm sm:text-base font-bold leading-snug text-slate-900 tracking-tight">
@@ -798,15 +987,117 @@ export function LandingPage({
             </a>
             <button
               type="button"
-              onClick={onOpenWorkspace}
-              className="font-semibold text-slate-900 hover:underline cursor-pointer"
+              onClick={() => setIsAboutModalOpen(true)}
+              className="hover:text-slate-900 transition-colors bg-transparent border-none cursor-pointer text-xs text-slate-500"
             >
-              Buka Aplikasi
+              Tentang Aplikasi
             </button>
           </div>
           <span>© {new Date().getFullYear()} KaryaAfiliasi. Asisten Konten Kreator Lokal.</span>
         </div>
       </footer>
+
+      {/* Tentang Aplikasi Modal (Luxury iOS Frosted Glass) */}
+      {isAboutModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="about-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setIsAboutModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-3xl bg-white/95 backdrop-blur-xl border border-white/80 shadow-2xl overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="p-6 pb-4 bg-gradient-to-r from-purple-900 via-purple-800 to-indigo-900 text-white relative flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                  <img
+                    src={heroImageUrl}
+                    alt="Maskot"
+                    className="w-10 h-10 object-contain drop-shadow"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div>
+                  <h3 id="about-modal-title" className="font-display text-lg font-bold tracking-tight">
+                    Tentang KaryaAfiliasi
+                  </h3>
+                  <p className="text-xs text-purple-200 mt-0.5">
+                    Asisten Konten AI Khusus Affiliator Indonesia
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAboutModalOpen(false)}
+                aria-label="Tutup"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center text-white/90 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 flex flex-col gap-5 text-sm text-slate-700 leading-relaxed max-h-[72vh] overflow-y-auto">
+              <p className="text-slate-800 font-medium">
+                {siteContent.about_description ||
+                  'KaryaAfiliasi dibangun untuk membantu kreator TikTok Shop, Shopee Video, IG Reels, dan YouTube Shorts mengubah 1 screenshot produk menjadi paket konten siap rekam (Hook, Skrip Teleprompter, & Caption) dalam hitungan detik—langsung dari HP tanpa perlu skill copywriting.'}
+              </p>
+
+              {/* 3 Pillars */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100 flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-purple-900">✨ AI Generasi Terbaru</span>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Menganalisis foto produk &amp; menyesuaikan gaya bahasa lokal (Gen Z, Mahasiswa, Pekerja, Ibu Rumah Tangga).
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-100 flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-rose-900">🛡️ Anti-Shadowban</span>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Otomatis menyaring kata sensitif marketplace agar jangkauan video tetap aman dan konsisten.
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-100 flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-amber-900">📱 100% Mobile Web</span>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Ringan tanpa instal aplikasi, lengkap dengan Teleprompter layar penuh &amp; ekspor jadwal Excel (.csv).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200/60 flex items-center justify-between gap-3 shrink-0">
+              <span className="text-[11px] font-medium text-slate-400">
+                v2.0 • Dibuat untuk Kreator Lokal
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAboutModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAboutModalOpen(false);
+                    onOpenWorkspace();
+                  }}
+                  className="px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-rose-600 via-pink-600 to-purple-700 hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap"
+                >
+                  Coba Gratis Sekarang →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

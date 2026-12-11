@@ -121,7 +121,7 @@ export function AuthModal({
         </button>
 
         <p className="text-[11px] text-slate-500 text-center mt-4 leading-relaxed">
-          Tanpa kata sandi ribet &amp; tanpa kartu kredit. Akun langsung siap dipakai.
+          Tanpa kata sandi ribet &amp; bebas tagihan. Akun langsung siap dipakai.
         </p>
       </div>
     </div>
