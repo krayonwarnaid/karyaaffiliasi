@@ -12,6 +12,12 @@ import {
 import type { PlanType, SiteContent } from '../types';
 import {
   DEFAULT_HERO_IMAGE_URL,
+  DEFAULT_PLAN_15_FEATURES,
+  DEFAULT_PLAN_15_SUBTITLE,
+  DEFAULT_PLAN_30_FEATURES,
+  DEFAULT_PLAN_30_SUBTITLE,
+  DEFAULT_TRIAL_FEATURES,
+  DEFAULT_TRIAL_SUBTITLE,
   sanitizeSafeHttpUrl,
   sanitizeSafeImageSrc,
 } from '../data/siteContent';
@@ -273,27 +279,34 @@ export function LandingPage({
       id: 'trial',
       name: 'Uji Coba',
       price: 'Rp0',
-      subtitle: 'Coba langsung kualitas skrip jualan tanpa biaya.',
-      features: siteContent.pricing.trialFeatures && siteContent.pricing.trialFeatures.length > 0
-        ? siteContent.pricing.trialFeatures
-        : [
-            '3x Token Generate Penuh',
-            'Bebas Tagihan & Tanpa Auto-Debet',
-            'Langsung Pakai Cukup Login Google',
-          ],
+      subtitle:
+        siteContent.trial_subtitle ||
+        siteContent.pricing.trial_subtitle ||
+        siteContent.pricing.trialSubtitle ||
+        DEFAULT_TRIAL_SUBTITLE,
+      features:
+        (siteContent.trial_features && siteContent.trial_features.length > 0
+          ? siteContent.trial_features
+          : siteContent.pricing.trial_features && siteContent.pricing.trial_features.length > 0
+            ? siteContent.pricing.trial_features
+            : siteContent.pricing.trialFeatures) || DEFAULT_TRIAL_FEATURES,
       ctaLabel: 'Mulai Uji Coba Gratis',
     },
     {
       id: '15-days',
       name: siteContent.pricing.plan15Name,
       price: siteContent.pricing.plan15Price,
-      subtitle: 'Pas untuk kejar target komisi harian & konten rutin.',
-      features: [
-        'Akses Penuh 15 Hari',
-        'Semua Karakter Pembeli',
-        'Teleprompter Studio',
-        'Unduh Excel',
-      ],
+      subtitle:
+        siteContent.plan_15_subtitle ||
+        siteContent.pricing.plan_15_subtitle ||
+        siteContent.pricing.plan15Subtitle ||
+        DEFAULT_PLAN_15_SUBTITLE,
+      features:
+        (siteContent.plan_15_features && siteContent.plan_15_features.length > 0
+          ? siteContent.plan_15_features
+          : siteContent.pricing.plan_15_features && siteContent.pricing.plan_15_features.length > 0
+            ? siteContent.pricing.plan_15_features
+            : siteContent.pricing.plan15Features) || DEFAULT_PLAN_15_FEATURES,
       ctaLabel: `Pilih ${siteContent.pricing.plan15Name}`,
     },
     {
@@ -302,13 +315,17 @@ export function LandingPage({
       price: siteContent.pricing.plan30Price,
       originalPrice: siteContent.pricing.plan30OriginalPrice || undefined,
       badge: 'Paling Hemat • Best Value',
-      subtitle: 'Pilihan favorit kreator aktif untuk upload setiap hari.',
-      features: [
-        'Akses Penuh 30 Hari',
-        'Simpan Riwayat Tanpa Batas',
-        'Prioritas Kecepatan AI',
-        'Bonus Update Fitur Baru',
-      ],
+      subtitle:
+        siteContent.plan_30_subtitle ||
+        siteContent.pricing.plan_30_subtitle ||
+        siteContent.pricing.plan30Subtitle ||
+        DEFAULT_PLAN_30_SUBTITLE,
+      features:
+        (siteContent.plan_30_features && siteContent.plan_30_features.length > 0
+          ? siteContent.plan_30_features
+          : siteContent.pricing.plan_30_features && siteContent.pricing.plan_30_features.length > 0
+            ? siteContent.pricing.plan_30_features
+            : siteContent.pricing.plan30Features) || DEFAULT_PLAN_30_FEATURES,
       ctaLabel: `Pilih ${siteContent.pricing.plan30Name}`,
       highlighted: true,
     },
@@ -889,15 +906,15 @@ export function LandingPage({
                       )}
                     </div>
 
-                    <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed break-words">
                       {plan.subtitle}
                     </p>
 
                     <ul className="mt-5 pt-5 border-t border-slate-200/60 flex flex-col gap-2.5">
                       {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-800">
+                        <li key={feat} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-800 leading-snug break-words">
                           <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{feat}</span>
+                          <span className="leading-snug break-words">{feat}</span>
                         </li>
                       ))}
                     </ul>
@@ -1070,16 +1087,16 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200/60 flex items-center justify-between gap-3 shrink-0">
-              <span className="text-[11px] font-medium text-slate-400">
+            {/* Modal Footer (2 Baris Rapi & Proporsional) */}
+            <div className="flex flex-col gap-3 px-5 py-4 bg-slate-50/80 border-t border-slate-100 shrink-0">
+              <span className="text-xs font-medium text-slate-400 text-center whitespace-nowrap">
                 v2.0 • Dibuat untuk Kreator Lokal
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 w-full">
                 <button
                   type="button"
                   onClick={() => setIsAboutModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
                 >
                   Tutup
                 </button>
@@ -1089,7 +1106,7 @@ export function LandingPage({
                     setIsAboutModalOpen(false);
                     onOpenWorkspace();
                   }}
-                  className="px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-rose-600 via-pink-600 to-purple-700 hover:opacity-95 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 via-pink-600 to-purple-700 hover:opacity-95 active:scale-[0.98] text-white text-xs sm:text-sm font-bold text-center shadow-md shadow-rose-500/20 transition-all cursor-pointer whitespace-nowrap"
                 >
                   Coba Gratis Sekarang →
                 </button>

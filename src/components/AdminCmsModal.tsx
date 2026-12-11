@@ -4,14 +4,23 @@ import {
   CheckCircle2,
   Loader2,
   MessageCircle,
+  Plus,
   RotateCcw,
   Save,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { SiteContent } from '../types';
 import {
   DEFAULT_HERO_IMAGE_URL,
+  DEFAULT_PLAN_15_FEATURES,
+  DEFAULT_PLAN_15_SUBTITLE,
+  DEFAULT_PLAN_30_FEATURES,
+  DEFAULT_PLAN_30_SUBTITLE,
   DEFAULT_SITE_CONTENT,
+  DEFAULT_TRIAL_FEATURES,
+  DEFAULT_TRIAL_SUBTITLE,
+  normalizeSiteContent,
   sanitizeSafeHttpUrl,
   sanitizeSafeImageSrc,
 } from '../data/siteContent';
@@ -29,14 +38,14 @@ export function AdminCmsModal({
   onClose,
   onSave,
 }: AdminCmsModalProps) {
-  const [formData, setFormData] = useState<SiteContent>(initialContent);
+  const [formData, setFormData] = useState<SiteContent>(() => normalizeSiteContent(initialContent));
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setFormData(initialContent);
+      setFormData(normalizeSiteContent(initialContent));
       setErrorMsg(null);
       setSuccessMsg(null);
     }
@@ -76,15 +85,118 @@ export function AdminCmsModal({
     }));
   };
 
-  const updateTrialFeature = (index: number, value: string) => {
-    setFormData((prev) => {
-      const nextFeatures = [...(prev.pricing.trialFeatures || ['3x Token Generate Penuh', 'Bebas Tagihan & Tanpa Auto-Debet', 'Langsung Pakai Cukup Login Google'])];
-      nextFeatures[index] = value;
-      return {
-        ...prev,
-        pricing: { ...prev.pricing, trialFeatures: nextFeatures },
-      };
-    });
+  const updatePricingSubtitle = (
+    key: 'trial_subtitle' | 'plan_15_subtitle' | 'plan_30_subtitle',
+    value: string
+  ) => {
+    const camelKey =
+      key === 'trial_subtitle'
+        ? 'trialSubtitle'
+        : key === 'plan_15_subtitle'
+        ? 'plan15Subtitle'
+        : 'plan30Subtitle';
+    setFormData((prev) => ({
+      ...prev,
+      [key]: value,
+      pricing: {
+        ...prev.pricing,
+        [key]: value,
+        [camelKey]: value,
+      },
+    }));
+  };
+
+  const getFeatureList = (
+    key: 'trial_features' | 'plan_15_features' | 'plan_30_features'
+  ): string[] => {
+    if (key === 'trial_features') {
+      const list =
+        formData.trial_features ||
+        formData.pricing.trial_features ||
+        formData.pricing.trialFeatures;
+      return list && list.length > 0 ? list : DEFAULT_TRIAL_FEATURES;
+    }
+    if (key === 'plan_15_features') {
+      const list =
+        formData.plan_15_features ||
+        formData.pricing.plan_15_features ||
+        formData.pricing.plan15Features;
+      return list && list.length > 0 ? list : DEFAULT_PLAN_15_FEATURES;
+    }
+    const list =
+      formData.plan_30_features ||
+      formData.pricing.plan_30_features ||
+      formData.pricing.plan30Features;
+    return list && list.length > 0 ? list : DEFAULT_PLAN_30_FEATURES;
+  };
+
+  const updateFeatureArrayItem = (
+    key: 'trial_features' | 'plan_15_features' | 'plan_30_features',
+    index: number,
+    value: string
+  ) => {
+    const currentList = [...getFeatureList(key)];
+    currentList[index] = value;
+    const camelKey =
+      key === 'trial_features'
+        ? 'trialFeatures'
+        : key === 'plan_15_features'
+        ? 'plan15Features'
+        : 'plan30Features';
+    setFormData((prev) => ({
+      ...prev,
+      [key]: currentList,
+      pricing: {
+        ...prev.pricing,
+        [key]: currentList,
+        [camelKey]: currentList,
+      },
+    }));
+  };
+
+  const addFeatureArrayItem = (
+    key: 'trial_features' | 'plan_15_features' | 'plan_30_features'
+  ) => {
+    const currentList = [...getFeatureList(key), ''];
+    const camelKey =
+      key === 'trial_features'
+        ? 'trialFeatures'
+        : key === 'plan_15_features'
+        ? 'plan15Features'
+        : 'plan30Features';
+    setFormData((prev) => ({
+      ...prev,
+      [key]: currentList,
+      pricing: {
+        ...prev.pricing,
+        [key]: currentList,
+        [camelKey]: currentList,
+      },
+    }));
+  };
+
+  const removeFeatureArrayItem = (
+    key: 'trial_features' | 'plan_15_features' | 'plan_30_features',
+    index: number
+  ) => {
+    const currentList = [...getFeatureList(key)];
+    if (currentList.length <= 1) return;
+    currentList.splice(index, 1);
+    const camelKey =
+      key === 'trial_features'
+        ? 'trialFeatures'
+        : key === 'plan_15_features'
+        ? 'plan15Features'
+        : 'plan30Features';
+    setFormData((prev) => ({
+      ...prev,
+      [key]: currentList,
+      pricing: {
+        ...prev.pricing,
+        [key]: currentList,
+        [camelKey]: currentList,
+      },
+    }));
   };
 
   const handleResetDefaults = () => {
@@ -114,9 +226,50 @@ export function AdminCmsModal({
       return;
     }
 
+    const trialSub =
+      formData.pricing.trial_subtitle ||
+      formData.pricing.trialSubtitle ||
+      formData.trial_subtitle ||
+      DEFAULT_TRIAL_SUBTITLE;
+    const plan15Sub =
+      formData.pricing.plan_15_subtitle ||
+      formData.pricing.plan15Subtitle ||
+      formData.plan_15_subtitle ||
+      DEFAULT_PLAN_15_SUBTITLE;
+    const plan30Sub =
+      formData.pricing.plan_30_subtitle ||
+      formData.pricing.plan30Subtitle ||
+      formData.plan_30_subtitle ||
+      DEFAULT_PLAN_30_SUBTITLE;
+
+    const cleanTrial = getFeatureList('trial_features').filter((x) => x.trim().length > 0);
+    const cleanPlan15 = getFeatureList('plan_15_features').filter((x) => x.trim().length > 0);
+    const cleanPlan30 = getFeatureList('plan_30_features').filter((x) => x.trim().length > 0);
+
     const payload: SiteContent = {
       ...formData,
       hero_image_url: safeHeroImg || DEFAULT_HERO_IMAGE_URL,
+      pricing: {
+        ...formData.pricing,
+        trial_subtitle: trialSub,
+        trialSubtitle: trialSub,
+        trial_features: cleanTrial.length > 0 ? cleanTrial : DEFAULT_TRIAL_FEATURES,
+        trialFeatures: cleanTrial.length > 0 ? cleanTrial : DEFAULT_TRIAL_FEATURES,
+        plan_15_subtitle: plan15Sub,
+        plan15Subtitle: plan15Sub,
+        plan_15_features: cleanPlan15.length > 0 ? cleanPlan15 : DEFAULT_PLAN_15_FEATURES,
+        plan15Features: cleanPlan15.length > 0 ? cleanPlan15 : DEFAULT_PLAN_15_FEATURES,
+        plan_30_subtitle: plan30Sub,
+        plan30Subtitle: plan30Sub,
+        plan_30_features: cleanPlan30.length > 0 ? cleanPlan30 : DEFAULT_PLAN_30_FEATURES,
+        plan30Features: cleanPlan30.length > 0 ? cleanPlan30 : DEFAULT_PLAN_30_FEATURES,
+      },
+      trial_subtitle: trialSub,
+      trial_features: cleanTrial.length > 0 ? cleanTrial : DEFAULT_TRIAL_FEATURES,
+      plan_15_subtitle: plan15Sub,
+      plan_15_features: cleanPlan15.length > 0 ? cleanPlan15 : DEFAULT_PLAN_15_FEATURES,
+      plan_30_subtitle: plan30Sub,
+      plan_30_features: cleanPlan30.length > 0 ? cleanPlan30 : DEFAULT_PLAN_30_FEATURES,
       support: {
         whatsappUrl: safeWa,
       },
@@ -352,12 +505,22 @@ export function AdminCmsModal({
             </div>
           </section>
 
-          {/* 3. Pengaturan Harga Paket */}
-          <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+          {/* 03. Pengaturan Harga Paket */}
+          <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200/60 pb-2">
               03. Pengaturan Harga Paket
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+
+            {/* Input Harga & Nama Paket 15 Hari & 30 Hari */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80">
+              <div className="col-span-1 sm:col-span-2 flex items-center justify-between pb-1 border-b border-slate-200/60">
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Nama &amp; Harga Paket
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-800">
+                  15 Hari &amp; 30 Hari
+                </span>
+              </div>
               <div>
                 <label htmlFor="cms-plan15-name" className={labelClass}>
                   Nama Paket 15 Hari
@@ -384,9 +547,7 @@ export function AdminCmsModal({
                   className={inputClass}
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label htmlFor="cms-plan30-name" className={labelClass}>
                   Nama Paket 30 Hari
@@ -402,7 +563,7 @@ export function AdminCmsModal({
               </div>
               <div>
                 <label htmlFor="cms-plan30-price" className={labelClass}>
-                  Harga Promo 30 Hari
+                  Harga Paket 30 Hari (Promo)
                 </label>
                 <input
                   id="cms-plan30-price"
@@ -413,7 +574,7 @@ export function AdminCmsModal({
                   className={inputClass}
                 />
               </div>
-              <div>
+              <div className="col-span-1 sm:col-span-2">
                 <label htmlFor="cms-plan30-orig" className={labelClass}>
                   Harga Coret 30 Hari
                 </label>
@@ -428,23 +589,207 @@ export function AdminCmsModal({
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-200/60 mt-1">
-              <label className={labelClass}>Poin Fitur Kartu Uji Coba (Rp0)</label>
-              <div className="flex flex-col gap-2.5 mt-1">
-                {((formData.pricing.trialFeatures && formData.pricing.trialFeatures.length > 0)
-                  ? formData.pricing.trialFeatures
-                  : ['3x Token Generate Penuh', 'Bebas Tagihan & Tanpa Auto-Debet', 'Langsung Pakai Cukup Login Google']
-                ).map((feat, fIdx) => (
-                  <input
-                    key={fIdx}
-                    type="text"
-                    required
-                    value={feat}
-                    onChange={(e) => updateTrialFeature(fIdx, e.target.value)}
-                    placeholder={`Poin ${fIdx + 1}`}
-                    className={inputClass}
-                  />
-                ))}
+            {/* Bagian Poin Fitur Kartu Uji Coba (Rp0) */}
+            <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex flex-col gap-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Poin Fitur Kartu Uji Coba (Rp0)
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                  Rp0
+                </span>
+              </div>
+
+              <div>
+                <label htmlFor="cms-trial-subtitle" className={labelClass}>
+                  Sub-judul Paket Uji Coba
+                </label>
+                <input
+                  id="cms-trial-subtitle"
+                  type="text"
+                  required
+                  value={
+                    formData.trial_subtitle ??
+                    formData.pricing.trial_subtitle ??
+                    formData.pricing.trialSubtitle ??
+                    DEFAULT_TRIAL_SUBTITLE
+                  }
+                  onChange={(e) => updatePricingSubtitle('trial_subtitle', e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Poin Fitur Kartu Uji Coba (Rp0)</label>
+                <div className="flex flex-col gap-2 mt-1">
+                  {getFeatureList('trial_features').map((feat, fIdx) => (
+                    <div key={fIdx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={feat}
+                        onChange={(e) =>
+                          updateFeatureArrayItem('trial_features', fIdx, e.target.value)
+                        }
+                        placeholder={`Poin ${fIdx + 1}`}
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        title="Hapus baris poin ini"
+                        disabled={getFeatureList('trial_features').length <= 1}
+                        onClick={() => removeFeatureArrayItem('trial_features', fIdx)}
+                        className="w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addFeatureArrayItem('trial_features')}
+                  className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/60 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Tambah Poin USP Uji Coba</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-blok A: Pengaturan Detail Paket 15 Hari (SITARGET) */}
+            <div className="p-4 rounded-2xl bg-slate-50/90 border border-purple-200/80 flex flex-col gap-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Sub-blok A: Pengaturan Detail Paket 15 Hari (SITARGET)
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-800">
+                  15 Hari
+                </span>
+              </div>
+
+              <div>
+                <label htmlFor="cms-plan15-subtitle" className={labelClass}>
+                  Sub-judul Paket 15 Hari
+                </label>
+                <input
+                  id="cms-plan15-subtitle"
+                  type="text"
+                  required
+                  value={
+                    formData.plan_15_subtitle ??
+                    formData.pricing.plan_15_subtitle ??
+                    formData.pricing.plan15Subtitle ??
+                    DEFAULT_PLAN_15_SUBTITLE
+                  }
+                  onChange={(e) => updatePricingSubtitle('plan_15_subtitle', e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Poin USP Paket 15 Hari (SITARGET)</label>
+                <div className="flex flex-col gap-2 mt-1">
+                  {getFeatureList('plan_15_features').map((feat, fIdx) => (
+                    <div key={fIdx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={feat}
+                        onChange={(e) =>
+                          updateFeatureArrayItem('plan_15_features', fIdx, e.target.value)
+                        }
+                        placeholder={`Poin ${fIdx + 1}`}
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        title="Hapus baris poin ini"
+                        disabled={getFeatureList('plan_15_features').length <= 1}
+                        onClick={() => removeFeatureArrayItem('plan_15_features', fIdx)}
+                        className="w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addFeatureArrayItem('plan_15_features')}
+                  className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/60 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Tambah Poin 15 Hari</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-blok B: Pengaturan Detail Paket 30 Hari (SIAKTIF) */}
+            <div className="p-4 rounded-2xl bg-slate-50/90 border border-amber-300/80 shadow-[0_4px_20px_rgba(245,158,11,0.06)] flex flex-col gap-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Sub-blok B: Pengaturan Detail Paket 30 Hari (SIAKTIF)
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900">
+                  Best Value
+                </span>
+              </div>
+
+              <div>
+                <label htmlFor="cms-plan30-subtitle" className={labelClass}>
+                  Sub-judul Paket 30 Hari
+                </label>
+                <input
+                  id="cms-plan30-subtitle"
+                  type="text"
+                  required
+                  value={
+                    formData.plan_30_subtitle ??
+                    formData.pricing.plan_30_subtitle ??
+                    formData.pricing.plan30Subtitle ??
+                    DEFAULT_PLAN_30_SUBTITLE
+                  }
+                  onChange={(e) => updatePricingSubtitle('plan_30_subtitle', e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Poin USP Paket 30 Hari (SIAKTIF)</label>
+                <div className="flex flex-col gap-2 mt-1">
+                  {getFeatureList('plan_30_features').map((feat, fIdx) => (
+                    <div key={fIdx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={feat}
+                        onChange={(e) =>
+                          updateFeatureArrayItem('plan_30_features', fIdx, e.target.value)
+                        }
+                        placeholder={`Poin ${fIdx + 1}`}
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        title="Hapus baris poin ini"
+                        disabled={getFeatureList('plan_30_features').length <= 1}
+                        onClick={() => removeFeatureArrayItem('plan_30_features', fIdx)}
+                        className="w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addFeatureArrayItem('plan_30_features')}
+                  className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/60 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Tambah Poin 30 Hari</span>
+                </button>
               </div>
             </div>
           </section>

@@ -2,7 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Check, Crown, KeyRound, Loader2, MessageCircle, Sparkles, X } from 'lucide-react';
 import type { AccountStatus, PlanType, SiteContent } from '../types';
 import { formatValidUntilShort, normalizeAccountStatus, supabase } from '../lib/supabase';
-import { DEFAULT_SITE_CONTENT, sanitizeSafeHttpUrl } from '../data/siteContent';
+import {
+  DEFAULT_PLAN_15_FEATURES,
+  DEFAULT_PLAN_15_SUBTITLE,
+  DEFAULT_PLAN_30_FEATURES,
+  DEFAULT_PLAN_30_SUBTITLE,
+  DEFAULT_SITE_CONTENT,
+  sanitizeSafeHttpUrl,
+} from '../data/siteContent';
 import { inspectEdgeFunctionError } from '../utils/aiScriptPrompt';
 
 interface UpgradeModalProps {
@@ -35,17 +42,24 @@ export function UpgradeModal({
     price: string;
     originalPrice?: string;
     badge?: string;
+    subtitle?: string;
     highlights: string[];
   }> = [
     {
       id: '15_days',
       name: siteContent.pricing.plan15Name,
       price: siteContent.pricing.plan15Price,
-      highlights: [
-        'Akses Penuh 15 Hari Tanpa Batas Kuota',
-        'Semua Karakter & Usia Pembeli',
-        'Teleprompter Studio & Unduh Excel',
-      ],
+      subtitle:
+        siteContent.plan_15_subtitle ||
+        siteContent.pricing.plan_15_subtitle ||
+        siteContent.pricing.plan15Subtitle ||
+        DEFAULT_PLAN_15_SUBTITLE,
+      highlights:
+        (siteContent.plan_15_features && siteContent.plan_15_features.length > 0
+          ? siteContent.plan_15_features
+          : siteContent.pricing.plan_15_features && siteContent.pricing.plan_15_features.length > 0
+            ? siteContent.pricing.plan_15_features
+            : siteContent.pricing.plan15Features) || DEFAULT_PLAN_15_FEATURES,
     },
     {
       id: '30_days',
@@ -53,11 +67,17 @@ export function UpgradeModal({
       price: siteContent.pricing.plan30Price,
       originalPrice: siteContent.pricing.plan30OriginalPrice || undefined,
       badge: 'Paling Hemat • Best Value',
-      highlights: [
-        'Akses Penuh 30 Hari Tanpa Batas Kuota',
-        'Simpan Riwayat Tanpa Batas',
-        'Prioritas Kecepatan & Bonus Fitur Baru',
-      ],
+      subtitle:
+        siteContent.plan_30_subtitle ||
+        siteContent.pricing.plan_30_subtitle ||
+        siteContent.pricing.plan30Subtitle ||
+        DEFAULT_PLAN_30_SUBTITLE,
+      highlights:
+        (siteContent.plan_30_features && siteContent.plan_30_features.length > 0
+          ? siteContent.plan_30_features
+          : siteContent.pricing.plan_30_features && siteContent.pricing.plan_30_features.length > 0
+            ? siteContent.pricing.plan_30_features
+            : siteContent.pricing.plan30Features) || DEFAULT_PLAN_30_FEATURES,
     },
   ];
   const safeWhatsappUrl = sanitizeSafeHttpUrl(siteContent.support.whatsappUrl);
@@ -299,15 +319,20 @@ export function UpgradeModal({
 
                 {/* Selected Plan Summary */}
                 <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-900 pb-2.5 border-b border-slate-200/60">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-900 pb-2 border-b border-slate-200/60">
                     <span>Ringkasan: {currentPlanInfo.name}</span>
                     <span className="tabular-nums">{currentPlanInfo.price}</span>
                   </div>
-                  <ul className="mt-2.5 flex flex-col gap-1.5">
+                  {currentPlanInfo.subtitle && (
+                    <p className="text-xs text-slate-600 mt-2 leading-relaxed break-words italic">
+                      "{currentPlanInfo.subtitle}"
+                    </p>
+                  )}
+                  <ul className="mt-2.5 flex flex-col gap-2">
                     {currentPlanInfo.highlights.map((item) => (
-                      <li key={item} className="flex items-center gap-2 text-xs text-slate-700">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{item}</span>
+                      <li key={item} className="flex items-start gap-2 text-xs text-slate-700 leading-snug break-words">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <span className="leading-snug break-words">{item}</span>
                       </li>
                     ))}
                   </ul>

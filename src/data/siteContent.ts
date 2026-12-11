@@ -5,6 +5,36 @@ export const SITE_CONTENT_ROW_ID = 'landing_page';
 
 export const DEFAULT_HERO_IMAGE_URL = '/hero-mascot.png';
 
+export const DEFAULT_TRIAL_SUBTITLE =
+  'Hanya untuk tes rasa. Terlalu terbatas jika dipakai kejar komisi serius.';
+export const DEFAULT_TRIAL_FEATURES: string[] = [
+  'Cuma 3x Generate — sekali habis langsung terkunci',
+  'Terbatas 1 gaya bahasa dasar (rawan terasa kaku)',
+  'Bebas Tagihan & Tanpa Auto-Debet',
+  'Cukup untuk membuktikan AI kami jauh lebih tajam dari mikir manual',
+];
+
+export const DEFAULT_PLAN_15_SUBTITLE =
+  'Jangan biarkan momentum FYP lewat cuma gara-gara buntu ide naskah.';
+export const DEFAULT_PLAN_15_FEATURES: string[] = [
+  'Bebas Generate 15 Hari Penuh — anti kehabisan bahan upload harian',
+  'Buka Semua Karakter Pembeli — cegah salah target audiens (Gen Z hingga Ibu Rumah Tangga)',
+  'Teleprompter Anti-Gagap — sekali rekam langsung jadi tanpa ngulang puluhan kali',
+  'Filter Anti-Shadowban Otomatis — lindungi akun dari kata sensitif pemutus jangkauan',
+  'Ekspor Jadwal Excel (.csv) — rapikan rencana konten agar tidak bolong upload',
+];
+
+export const DEFAULT_PLAN_30_SUBTITLE =
+  'Selisih cuma Rp14 ribuan dari paket 15 hari, tapi amankan mesin kontenmu sebulan penuh.';
+export const DEFAULT_PLAN_30_FEATURES: string[] = [
+  '30 Hari Nonstop Tanpa Batas — saingi kreator top yang upload 3–5 video setiap hari',
+  'Kunci Semua Persona Pembeli — sulap 1 produk jadi puluhan sudut pandang jualan berbeda',
+  'Perisai Anti-Shadowban & Anti-Duplikat — cegah video kena batas jangkauan TikTok/Shopee',
+  'Teleprompter Studio Layar Penuh — baca skrip natural tanpa ketahuan membaca teks',
+  'Database Jadwal Excel Lengkap — tinggal eksekusi rekam tanpa pusing mikir besok posting apa',
+  'Prioritas Akses Pembaruan AI Terbaru — selalu selangkah di depan kompetitor manual',
+];
+
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   hero_image_url: DEFAULT_HERO_IMAGE_URL,
   hero: {
@@ -44,15 +74,28 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   pricing: {
     plan15Name: 'Paket 15 Hari',
     plan15Price: 'Rp39.000',
+    plan15Subtitle: DEFAULT_PLAN_15_SUBTITLE,
+    plan_15_subtitle: DEFAULT_PLAN_15_SUBTITLE,
+    plan15Features: DEFAULT_PLAN_15_FEATURES,
+    plan_15_features: DEFAULT_PLAN_15_FEATURES,
     plan30Name: 'Paket 30 Hari',
     plan30Price: 'Rp59.000',
     plan30OriginalPrice: 'Rp99.000',
-    trialFeatures: [
-      '3x Token Generate Penuh',
-      'Bebas Tagihan & Tanpa Auto-Debet',
-      'Langsung Pakai Cukup Login Google',
-    ],
+    plan30Subtitle: DEFAULT_PLAN_30_SUBTITLE,
+    plan_30_subtitle: DEFAULT_PLAN_30_SUBTITLE,
+    plan30Features: DEFAULT_PLAN_30_FEATURES,
+    plan_30_features: DEFAULT_PLAN_30_FEATURES,
+    trialSubtitle: DEFAULT_TRIAL_SUBTITLE,
+    trial_subtitle: DEFAULT_TRIAL_SUBTITLE,
+    trialFeatures: DEFAULT_TRIAL_FEATURES,
+    trial_features: DEFAULT_TRIAL_FEATURES,
   },
+  trial_subtitle: DEFAULT_TRIAL_SUBTITLE,
+  trial_features: DEFAULT_TRIAL_FEATURES,
+  plan_15_subtitle: DEFAULT_PLAN_15_SUBTITLE,
+  plan_15_features: DEFAULT_PLAN_15_FEATURES,
+  plan_30_subtitle: DEFAULT_PLAN_30_SUBTITLE,
+  plan_30_features: DEFAULT_PLAN_30_FEATURES,
   support: {
     whatsappUrl: 'https://wa.me/6281234567890',
   },
@@ -62,6 +105,14 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 
 function asText(val: unknown, fallback: string): string {
   return typeof val === 'string' && val.trim().length > 0 ? val.trim() : fallback;
+}
+
+function asStringArray(raw: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const list = raw
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter((item) => item.length > 0);
+  return list.length > 0 ? list : [...fallback];
 }
 
 export function sanitizeSafeHttpUrl(rawUrl: string | undefined | null): string {
@@ -172,15 +223,60 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
     pricing: {
       plan15Name: asText(pricingObj.plan15Name, DEFAULT_SITE_CONTENT.pricing.plan15Name),
       plan15Price: asText(pricingObj.plan15Price, DEFAULT_SITE_CONTENT.pricing.plan15Price),
+      plan15Subtitle: asText(
+        obj.plan_15_subtitle || pricingObj.plan_15_subtitle || pricingObj.plan15Subtitle,
+        DEFAULT_PLAN_15_SUBTITLE
+      ),
+      plan_15_subtitle: asText(
+        obj.plan_15_subtitle || pricingObj.plan_15_subtitle || pricingObj.plan15Subtitle,
+        DEFAULT_PLAN_15_SUBTITLE
+      ),
+      plan15Features: asStringArray(
+        obj.plan_15_features || pricingObj.plan_15_features || pricingObj.plan15Features,
+        DEFAULT_PLAN_15_FEATURES
+      ),
+      plan_15_features: asStringArray(
+        obj.plan_15_features || pricingObj.plan_15_features || pricingObj.plan15Features,
+        DEFAULT_PLAN_15_FEATURES
+      ),
       plan30Name: asText(pricingObj.plan30Name, DEFAULT_SITE_CONTENT.pricing.plan30Name),
       plan30Price: asText(pricingObj.plan30Price, DEFAULT_SITE_CONTENT.pricing.plan30Price),
       plan30OriginalPrice:
         typeof pricingObj.plan30OriginalPrice === 'string'
           ? pricingObj.plan30OriginalPrice.trim()
           : DEFAULT_SITE_CONTENT.pricing.plan30OriginalPrice,
-      trialFeatures: Array.isArray(pricingObj.trialFeatures)
-        ? pricingObj.trialFeatures.map((f, i) => asText(f, DEFAULT_SITE_CONTENT.pricing.trialFeatures[i] || ''))
-        : DEFAULT_SITE_CONTENT.pricing.trialFeatures,
+      plan30Subtitle: asText(
+        obj.plan_30_subtitle || pricingObj.plan_30_subtitle || pricingObj.plan30Subtitle,
+        DEFAULT_PLAN_30_SUBTITLE
+      ),
+      plan_30_subtitle: asText(
+        obj.plan_30_subtitle || pricingObj.plan_30_subtitle || pricingObj.plan30Subtitle,
+        DEFAULT_PLAN_30_SUBTITLE
+      ),
+      plan30Features: asStringArray(
+        obj.plan_30_features || pricingObj.plan_30_features || pricingObj.plan30Features,
+        DEFAULT_PLAN_30_FEATURES
+      ),
+      plan_30_features: asStringArray(
+        obj.plan_30_features || pricingObj.plan_30_features || pricingObj.plan30Features,
+        DEFAULT_PLAN_30_FEATURES
+      ),
+      trialSubtitle: asText(
+        obj.trial_subtitle || pricingObj.trial_subtitle || pricingObj.trialSubtitle,
+        DEFAULT_TRIAL_SUBTITLE
+      ),
+      trial_subtitle: asText(
+        obj.trial_subtitle || pricingObj.trial_subtitle || pricingObj.trialSubtitle,
+        DEFAULT_TRIAL_SUBTITLE
+      ),
+      trialFeatures: asStringArray(
+        obj.trial_features || pricingObj.trial_features || pricingObj.trialFeatures,
+        DEFAULT_TRIAL_FEATURES
+      ),
+      trial_features: asStringArray(
+        obj.trial_features || pricingObj.trial_features || pricingObj.trialFeatures,
+        DEFAULT_TRIAL_FEATURES
+      ),
     },
     support: {
       whatsappUrl: whatsappRaw.trim() ? sanitizeSafeHttpUrl(whatsappRaw) : '',
@@ -188,6 +284,30 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
     about_description: asText(
       obj.about_description,
       DEFAULT_SITE_CONTENT.about_description || ''
+    ),
+    trial_subtitle: asText(
+      obj.trial_subtitle || obj.trialSubtitle || pricingObj.trial_subtitle || pricingObj.trialSubtitle,
+      DEFAULT_TRIAL_SUBTITLE
+    ),
+    trial_features: asStringArray(
+      obj.trial_features || obj.trialFeatures || pricingObj.trial_features || pricingObj.trialFeatures,
+      DEFAULT_TRIAL_FEATURES
+    ),
+    plan_15_subtitle: asText(
+      obj.plan_15_subtitle || obj.plan15Subtitle || pricingObj.plan_15_subtitle || pricingObj.plan15Subtitle,
+      DEFAULT_PLAN_15_SUBTITLE
+    ),
+    plan_15_features: asStringArray(
+      obj.plan_15_features || obj.plan15Features || pricingObj.plan_15_features || pricingObj.plan15Features,
+      DEFAULT_PLAN_15_FEATURES
+    ),
+    plan_30_subtitle: asText(
+      obj.plan_30_subtitle || obj.plan30Subtitle || pricingObj.plan_30_subtitle || pricingObj.plan30Subtitle,
+      DEFAULT_PLAN_30_SUBTITLE
+    ),
+    plan_30_features: asStringArray(
+      obj.plan_30_features || obj.plan30Features || pricingObj.plan_30_features || pricingObj.plan30Features,
+      DEFAULT_PLAN_30_FEATURES
     ),
   };
 }

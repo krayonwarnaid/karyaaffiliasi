@@ -124,14 +124,31 @@ export interface SiteContent {
   pricing: {
     plan15Name: string;
     plan15Price: string;
+    plan15Subtitle?: string;
+    plan_15_subtitle?: string;
+    plan15Features?: string[];
+    plan_15_features?: string[];
     plan30Name: string;
     plan30Price: string;
     plan30OriginalPrice: string;
-    trialFeatures: string[];
+    plan30Subtitle?: string;
+    plan_30_subtitle?: string;
+    plan30Features?: string[];
+    plan_30_features?: string[];
+    trialSubtitle?: string;
+    trial_subtitle?: string;
+    trialFeatures?: string[];
+    trial_features?: string[];
   };
   support: {
     whatsappUrl: string;
   };
   about_description?: string;
+  trial_subtitle?: string;
+  trial_features?: string[];
+  plan_15_subtitle?: string;
+  plan_15_features?: string[];
+  plan_30_subtitle?: string;
+  plan_30_features?: string[];
 }
 
