@@ -29,7 +29,7 @@ export function UpgradeModal({
   onClose,
   onActivated,
 }: UpgradeModalProps) {
-  const [activeTab, setActiveTab] = useState<'simulate' | 'redeem'>('simulate');
+  const [activeTab, setActiveTab] = useState<'pay' | 'redeem'>('pay');
   const [selectedPlan, setSelectedPlan] = useState<PlanType>(initialPlan);
   const [activationCode, setActivationCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -93,40 +93,6 @@ export function UpgradeModal({
   if (!isOpen) return null;
 
   const currentPlanInfo = planOptions.find((p) => p.id === selectedPlan) || planOptions[1];
-
-  const handleSimulatePayment = async () => {
-    setIsSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const { data, error } = await supabase.functions.invoke('activate-subscription', {
-        body: { mode: 'simulate', plan_type: selectedPlan },
-      });
-
-      if (error) {
-        const parsedErr = await inspectEdgeFunctionError(error, data);
-        throw new Error(
-          parsedErr.serverErrorMessage || 'Gagal mengaktifkan paket simulasi. Silakan coba lagi.'
-        );
-      }
-
-      const raw = data as Record<string, unknown> | null;
-      const nextStatus = normalizeAccountStatus(raw?.account_status ?? raw);
-      const validText = nextStatus?.valid_until
-        ? ` hingga ${formatValidUntilShort(nextStatus.valid_until)}`
-        : '';
-      const msg = `Selamat! ${currentPlanInfo.name} sudah aktif${validText}. Selamat berkarya!`;
-      setSuccessMsg(msg);
-      onActivated(nextStatus, msg);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Gagal memproses aktivasi paket. Silakan coba lagi.'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,18 +209,18 @@ export function UpgradeModal({
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'simulate'}
+                aria-selected={activeTab === 'pay'}
                 onClick={() => {
-                  setActiveTab('simulate');
+                  setActiveTab('pay');
                   setErrorMsg(null);
                 }}
-                className={`min-h-[42px] px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap truncate ${
-                  activeTab === 'simulate'
+                className={`min-h-[42px] px-3 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap truncate ${
+                  activeTab === 'pay'
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Simulasi Bayar Instan
+                Bayar Instan
               </button>
               <button
                 type="button"
@@ -264,7 +230,7 @@ export function UpgradeModal({
                   setActiveTab('redeem');
                   setErrorMsg(null);
                 }}
-                className={`min-h-[42px] px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap truncate ${
+                className={`min-h-[42px] px-3 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap truncate ${
                   activeTab === 'redeem'
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -280,7 +246,7 @@ export function UpgradeModal({
               </div>
             )}
 
-            {activeTab === 'simulate' ? (
+            {activeTab === 'pay' ? (
               <div className="mt-4 flex flex-col gap-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {planOptions.map((plan) => {
