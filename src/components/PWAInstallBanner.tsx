@@ -53,7 +53,7 @@ export function PWAInstallBanner({ view, isAdmin = false }: PWAInstallBannerProp
         className={`fixed inset-x-3 sm:inset-x-auto sm:right-5 ${positionClass} z-40 sm:w-[344px] bg-white/92 backdrop-blur-2xl border border-slate-200/85 rounded-2xl p-2.5 sm:p-3 shadow-[0_14px_40px_rgba(15,23,42,0.16)] flex items-center gap-2.5 sm:gap-3`}
       >
         <img
-          src="/hero-mascot.png"
+          src="/icon-192.png"
           alt="Ikon KaryaAfiliasi"
           className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-slate-200/70 bg-slate-50 shrink-0"
         />
@@ -93,7 +93,7 @@ export function PWAInstallBanner({ view, isAdmin = false }: PWAInstallBannerProp
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <img
-                  src="/hero-mascot.png"
+                  src="/icon-192.png"
                   alt="Ikon KaryaAfiliasi"
                   className="w-11 h-11 rounded-2xl object-cover border border-slate-200/80 shrink-0"
                 />

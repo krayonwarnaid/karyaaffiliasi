@@ -1,5 +1,5 @@
-const CACHE_NAME = 'karyaafiliasi-shell-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/hero-mascot.png'];
+const CACHE_NAME = 'karyaafiliasi-shell-v2';
+const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
