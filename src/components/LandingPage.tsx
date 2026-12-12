@@ -894,26 +894,7 @@ export function LandingPage({
           isAdmin ? 'pb-20' : ''
         }`}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <span className="font-display font-bold text-sm text-slate-900">KaryaAfiliasi</span>
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <a href="#demo" className="hover:text-slate-900 transition-colors">
-              Lihat Demo
-            </a>
-            <a href="#keunggulan" className="hover:text-slate-900 transition-colors">
-              Keunggulan
-            </a>
-            <a href="#harga" className="hover:text-slate-900 transition-colors">
-              Harga
-            </a>
-            <button
-              type="button"
-              onClick={() => setIsAboutModalOpen(true)}
-              className="hover:text-slate-900 transition-colors bg-transparent border-none cursor-pointer text-xs text-slate-500"
-            >
-              Tentang Aplikasi
-            </button>
-          </div>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-500">
           <span>© {new Date().getFullYear()} KaryaAfiliasi. Asisten Konten Kreator Lokal.</span>
         </div>
       </footer>

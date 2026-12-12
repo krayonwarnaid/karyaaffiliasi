@@ -17,6 +17,14 @@
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
+
+  @media (display-mode: standalone) {
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+  }
 }
 
 .studio-mesh-bg {

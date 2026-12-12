@@ -72,6 +72,7 @@ import { UpgradeModal } from './components/UpgradeModal';
 import { AdminCmsModal } from './components/AdminCmsModal';
 import { SuccessRedirectPage } from './components/SuccessRedirectPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PWAInstallBanner } from './components/PWAInstallBanner';
 
 type AppView = 'landing' | 'workspace';
 type TopSection = 'generator' | 'history' | 'guidelines';
@@ -978,6 +979,7 @@ export default function App() {
           isOpen={showAuthModal}
           onClose={() => setShowAuthModal(false)}
         />
+        <PWAInstallBanner view="landing" isAdmin={isAdmin} />
         {adminFloatingControls}
       </>
     );
@@ -1532,6 +1534,7 @@ export default function App() {
         onActivated={handleSubscriptionActivated}
       />
 
+      <PWAInstallBanner view="workspace" isAdmin={isAdmin} />
       {adminFloatingControls}
     </div>
   );
