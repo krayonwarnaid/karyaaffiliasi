@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Crown, KeyRound, Loader2, MessageCircle, Sparkles, X } from 'lucide-react';
 import type { AccountStatus, PlanType, SiteContent } from '../types';
 import { formatValidUntilShort, normalizeAccountStatus, supabase } from '../lib/supabase';
+import { trackEventWithTimeout } from '../lib/analytics';
 import {
   DEFAULT_PLAN_15_FEATURES,
   DEFAULT_PLAN_15_SUBTITLE,
@@ -15,6 +16,7 @@ import { inspectEdgeFunctionError } from '../utils/aiScriptPrompt';
 interface UpgradeModalProps {
   isOpen: boolean;
   siteContent?: SiteContent;
+  userEmail?: string | null;
   initialPlan?: PlanType;
   reasonQuotaExhausted?: boolean;
   onClose: () => void;
@@ -24,6 +26,7 @@ interface UpgradeModalProps {
 export function UpgradeModal({
   isOpen,
   siteContent = DEFAULT_SITE_CONTENT,
+  userEmail = null,
   initialPlan = '30_days',
   reasonQuotaExhausted = false,
   onClose,
@@ -306,15 +309,26 @@ export function UpgradeModal({
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    const planCode = selectedPlan === '15_days' ? 'SITARGET' : 'SIAKTIF';
                     localStorage.setItem('pending_package_name', currentPlanInfo.name);
                     localStorage.setItem('pending_package_days', selectedPlan === '15_days' ? '15' : '30');
-                    
+
                     const defaultWinme15 = 'https://winme.id/bayaronline/pl/INV-20261211-237785';
                     const defaultWinme30 = 'https://winme.id/bayaronline/pl/INV-20261211-237786';
                     const link15 = siteContent.winme_link_15 || siteContent.pricing?.winme_link_15 || defaultWinme15;
                     const link30 = siteContent.winme_link_30 || siteContent.pricing?.winme_link_30 || defaultWinme30;
                     const targetUrl = selectedPlan === '15_days' ? link15 : link30;
+
+                    await trackEventWithTimeout('click_checkout', {
+                      userEmail,
+                      metadata: {
+                        plan_code: planCode,
+                        plan_type: selectedPlan,
+                        plan_name: currentPlanInfo.name,
+                        price: currentPlanInfo.price,
+                      },
+                    });
 
                     window.location.href = targetUrl;
                   }}

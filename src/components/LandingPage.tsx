@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { PlanType, SiteContent } from '../types';
 import {
+  DEFAULT_FAQS,
   DEFAULT_HERO_IMAGE_URL,
   DEFAULT_PLAN_15_FEATURES,
   DEFAULT_PLAN_15_SUBTITLE,
@@ -31,6 +32,7 @@ interface LandingPageProps {
   isAdmin?: boolean;
   onOpenWorkspace: () => void;
   onSelectPlan: (plan: PlanType) => void;
+  onTrackDemoClick?: (productId: string, productLabel: string) => void;
 }
 
 interface MiniDemoItem {
@@ -87,106 +89,31 @@ const MINI_DEMO_ITEMS: MiniDemoItem[] = [
   },
 ];
 
-function FeatureIcon01() {
-  return (
-    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="scBg" x1="6" y1="8" x2="42" y2="40" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#faf5ff"/>
-          <stop offset="1" stopColor="#f3e8ff"/>
-        </linearGradient>
-        <linearGradient id="laser" x1="6" y1="0" x2="42" y2="0" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ec4899" stopOpacity="0.1"/>
-          <stop offset="0.5" stopColor="#9333ea" stopOpacity="0.9"/>
-          <stop offset="1" stopColor="#ec4899" stopOpacity="0.1"/>
-        </linearGradient>
-      </defs>
-      <rect x="6" y="8" width="36" height="32" rx="6" fill="url(#scBg)" stroke="#c084fc" strokeWidth="2"/>
-      <path d="M12 17h24M12 25h16M12 33h10" stroke="#d8b4fe" strokeWidth="2" strokeLinecap="round"/>
-      <rect x="6" y="15" width="36" height="5" fill="url(#laser)" className="animate-pulse" />
-      <circle cx="36" cy="12" r="2.5" fill="#f59e0b" className="animate-ping" style={{animationDuration: '2s'}}/>
-    </svg>
-  );
-}
-
-function FeatureIcon02() {
-  return (
-    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="gPurp" x1="8" y1="8" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#9333ea"/>
-          <stop offset="1" stopColor="#7e22ce"/>
-        </linearGradient>
-        <linearGradient id="gPink" x1="18" y1="18" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ec4899"/>
-          <stop offset="1" stopColor="#be185d"/>
-        </linearGradient>
-        <linearGradient id="gGold" x1="14" y1="26" x2="38" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#fbbf24"/>
-          <stop offset="1" stopColor="#d97706"/>
-        </linearGradient>
-      </defs>
-      <path d="M8 12a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-6l-5 4v-4h-3a4 4 0 0 1-4-4v-10z" fill="url(#gPurp)" className="animate-bounce" style={{animationDuration: '3s'}} />
-      <circle cx="15" cy="17" r="1.5" fill="#fff"/>
-      <circle cx="21" cy="17" r="1.5" fill="#fff"/>
-      <path d="M18 22a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4 3v-3h-3a3 3 0 0 1-3-3v-8z" fill="url(#gPink)" className="animate-bounce" style={{animationDuration: '2.5s', animationDelay: '0.4s'}} />
-      <circle cx="38" cy="14" r="5" fill="url(#gGold)" className="animate-pulse" style={{animationDuration: '2s'}} />
-      <path d="M36 14l1.5 1.5L41 12" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-    </svg>
-  );
-}
-
-function FeatureIcon03() {
-  return (
-    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="phoneBg" x1="10" y1="4" x2="38" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#1e1b4b"/>
-          <stop offset="1" stopColor="#312e81"/>
-        </linearGradient>
-        <linearGradient id="scrLine" x1="14" y1="0" x2="34" y2="0" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#f43f5e"/>
-          <stop offset="0.5" stopColor="#c084fc"/>
-          <stop offset="1" stopColor="#38bdf8"/>
-        </linearGradient>
-      </defs>
-      <rect x="11" y="4" width="26" height="40" rx="5" fill="url(#phoneBg)" stroke="#818cf8" strokeWidth="2"/>
-      <rect x="15" y="10" width="18" height="24" rx="2" fill="#0f172a"/>
-      <path d="M18 15h12M18 20h10M18 25h12M18 30h8" stroke="url(#scrLine)" strokeWidth="2" strokeLinecap="round" className="animate-pulse" />
-      <circle cx="24" cy="7" r="1.5" fill="#475569"/>
-      <circle cx="31" cy="13" r="2" fill="#f43f5e" className="animate-ping" style={{animationDuration: '1.5s'}}/>
-    </svg>
-  );
-}
-
-function FeatureIcon04() {
-  return (
-    <svg viewBox="0 0 48 48" className="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm select-none" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="shieldGrad" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#7e22ce"/>
-          <stop offset="0.5" stopColor="#6366f1"/>
-          <stop offset="1" stopColor="#4f46e5"/>
-        </linearGradient>
-        <linearGradient id="glow" x1="24" y1="12" x2="24" y2="36" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#fbbf24"/>
-          <stop offset="1" stopColor="#10b981"/>
-        </linearGradient>
-      </defs>
-      <path d="M24 6l16 6v10c0 10-7 18-16 22-9-4-16-12-16-22V12l16-6z" fill="url(#shieldGrad)" stroke="#c084fc" strokeWidth="2"/>
-      <path d="M24 10l12 4.5v8.5c0 7.5-5.2 13.5-12 16.5-6.8-3-12-9-12-16.5v-8.5L24 10z" fill="#000" fillOpacity="0.15"/>
-      <path d="M17 24l5 5 10-10" stroke="url(#glow)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="animate-pulse" style={{animationDuration: '2.5s'}}/>
-    </svg>
-  );
-}
-
-const FEATURE_ICONS = [FeatureIcon01, FeatureIcon02, FeatureIcon03, FeatureIcon04] as const;
-
 const FEATURE_META = [
-  { number: '01.' },
-  { number: '02.' },
-  { number: '03.' },
-  { number: '04.' },
+  {
+    number: '01.',
+    cardBg:
+      'bg-gradient-to-br from-blue-500/15 via-cyan-400/20 to-sky-500/25 border border-cyan-200/60',
+    numberClass: 'text-blue-600 font-bold',
+  },
+  {
+    number: '02.',
+    cardBg:
+      'bg-gradient-to-br from-indigo-500/15 via-purple-500/20 to-fuchsia-500/25 border border-purple-200/60',
+    numberClass: 'text-purple-600 font-bold',
+  },
+  {
+    number: '03.',
+    cardBg:
+      'bg-gradient-to-br from-rose-500/15 via-pink-500/20 to-amber-400/25 border border-rose-200/60',
+    numberClass: 'text-rose-600 font-bold',
+  },
+  {
+    number: '04.',
+    cardBg:
+      'bg-gradient-to-br from-emerald-500/15 via-teal-400/20 to-cyan-500/25 border border-teal-200/60',
+    numberClass: 'text-teal-600 font-bold',
+  },
 ] as const;
 
 interface PricingPlan {
@@ -201,28 +128,6 @@ interface PricingPlan {
   highlighted?: boolean;
 }
 
-const FAQ_ITEMS = [
-  {
-    question: 'Apakah bisa dipakai 100% lewat HP tanpa laptop?',
-    answer:
-      'Bisa banget! Seluruh tampilan KaryaAfiliasi dirancang khusus untuk layar ponsel. Kamu bisa langsung unggah screenshot dari galeri HP, menyalin skrip dan caption sekali sentuh, mengunduh jadwal Excel, hingga membaca naskah lewat Teleprompter layar penuh langsung dari browser HP.',
-  },
-  {
-    question: 'Apakah perlu aplikasi berbayar tambahan seperti Canva Pro?',
-    answer:
-      'Tidak perlu sama sekali. Semua kebutuhan mulai dari membaca detail foto produk, meracik skrip multi-karakter, membaca naskah di Teleprompter, sampai menyimpan arsip konten rapi dalam format Excel sudah tersedia lengkap di KaryaAfiliasi.',
-  },
-  {
-    question: 'Bagaimana cara kerja 1 screenshot langsung jadi skrip?',
-    answer:
-      'Kamu cukup ambil tangkapan layar halaman produk di Shopee, TikTok Shop, atau Tokopedia yang menampilkan nama produk, harga diskon, dan promo ongkir. Asisten cerdas kami otomatis membaca semua detail di gambar tersebut lalu menyusunnya menjadi skrip video siap rekam sesuai karakter pembeli pilihanmu.',
-  },
-  {
-    question: 'Apakah skripnya aman dari deteksi duplikat / shadowban?',
-    answer:
-      'Aman. Setiap segmen usia dan karakter pembeli dibuat dengan kalimat pembuka, sapaan (seperti gue/lo, aku/kamu, atau Bunda), serta sudut pandang cerita yang berbeda-beda, ditambah fitur Cek Aman bawaan agar video untuk satu produk yang sama tetap terlihat segar di algoritma.',
-  },
-];
 
 function splitHeroTitleParts(title: string): { lead: string | null; main: string } {
   const trimmed = title.trim();
@@ -249,6 +154,7 @@ export function LandingPage({
   isAdmin = false,
   onOpenWorkspace,
   onSelectPlan,
+  onTrackDemoClick,
 }: LandingPageProps) {
   const [selectedDemoId, setSelectedDemoId] = useState<string | null>(null);
   const [revealStep, setRevealStep] = useState<number>(0);
@@ -344,6 +250,8 @@ export function LandingPage({
     setSelectedDemoId(id);
     setRevealStep(1);
     setCopiedKey(null);
+    const chosen = MINI_DEMO_ITEMS.find((item) => item.id === id);
+    onTrackDemoClick?.(id, chosen?.label || id);
   };
 
   const handleCopyDemo = async (key: string, text: string) => {
@@ -828,26 +736,22 @@ export function LandingPage({
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {FEATURE_META.map((meta, idx) => {
-              const IconComp = FEATURE_ICONS[idx];
               const featureItem = siteContent.features.items[idx];
               const slideDir = idx % 2 === 0 ? 'left' : 'right';
               return (
                 <ScrollReveal key={meta.number} direction={slideDir} delay={idx * 90}>
                   <article
-                    className="h-full group bg-white/85 backdrop-blur-md border border-slate-200/70 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_32px_rgba(15,23,42,0.05)] flex flex-col gap-2.5 sm:gap-3.5 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-purple-300/60 active:scale-[0.98]"
+                    className={`h-full group backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] flex flex-col gap-2.5 sm:gap-3.5 ${meta.cardBg}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-amber-700/90 tabular-nums">
+                      <span className={`font-mono text-xs sm:text-sm tabular-nums tracking-wider ${meta.numberClass}`}>
                         {meta.number}
                       </span>
-                      <div className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
-                        <IconComp />
-                      </div>
                     </div>
-                    <h3 className="text-sm sm:text-base font-bold leading-snug text-slate-900 tracking-tight">
+                    <h3 className="text-slate-900 font-bold text-sm sm:text-base leading-snug tracking-tight">
                       {featureItem?.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
                       {featureItem?.description}
                     </p>
                   </article>
@@ -949,10 +853,10 @@ export function LandingPage({
           </ScrollReveal>
 
           <div className="flex flex-col gap-3">
-            {FAQ_ITEMS.map((faq, idx) => {
+            {(siteContent.faqs && siteContent.faqs.length > 0 ? siteContent.faqs : DEFAULT_FAQS).map((faq, idx) => {
               const isOpen = openFaqIdx === idx;
               return (
-                <ScrollReveal key={faq.question} direction="up" delay={idx * 60}>
+                <ScrollReveal key={`${faq.question}-${idx}`} direction="up" delay={idx * 60}>
                   <div
                     className="bg-white/70 backdrop-blur-2xl border border-white/80 rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(15,23,42,0.05)]"
                   >

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
   CheckCircle2,
+  HelpCircle,
   Loader2,
   MessageCircle,
   Plus,
@@ -10,8 +12,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { SiteContent } from '../types';
+import type { SiteContent, SiteContentFaqItem } from '../types';
 import {
+  ADMIN_EMAIL,
+  DEFAULT_FAQS,
   DEFAULT_HERO_IMAGE_URL,
   DEFAULT_PLAN_15_FEATURES,
   DEFAULT_PLAN_15_SUBTITLE,
@@ -27,10 +31,12 @@ import {
   sanitizeSafeImageSrc,
 } from '../data/siteContent';
 import { supabase } from '../lib/supabase';
+import { AdminAnalyticsTab } from './AdminAnalyticsTab';
 
 interface AdminCmsModalProps {
   isOpen: boolean;
   initialContent: SiteContent;
+  userEmail?: string | null;
   onClose: () => void;
   onSave: (nextContent: SiteContent) => Promise<{ ok: boolean; message: string }>;
 }
@@ -38,11 +44,13 @@ interface AdminCmsModalProps {
 export function AdminCmsModal({
   isOpen,
   initialContent,
+  userEmail = null,
   onClose,
   onSave,
 }: AdminCmsModalProps) {
+  const canViewAnalytics = (userEmail || '').trim().toLowerCase() === ADMIN_EMAIL;
   const [formData, setFormData] = useState<SiteContent>(() => normalizeSiteContent(initialContent));
-  const [adminModalTab, setAdminModalTab] = useState<'cms' | 'activate'>('cms');
+  const [adminModalTab, setAdminModalTab] = useState<'cms' | 'activate' | 'analytics'>('cms');
   const [targetEmail, setTargetEmail] = useState('');
   const [isActivatingUser, setIsActivatingUser] = useState(false);
   const [activateMsg, setActivateMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -240,6 +248,39 @@ export function AdminCmsModal({
     }));
   };
 
+  const getFaqList = (): SiteContentFaqItem[] => {
+    return formData.faqs && formData.faqs.length > 0 ? formData.faqs : DEFAULT_FAQS;
+  };
+
+  const updateFaqItem = (index: number, field: 'question' | 'answer', value: string) => {
+    const list = [...getFaqList()];
+    list[index] = { ...list[index], [field]: value };
+    setFormData((prev) => ({
+      ...prev,
+      faqs: list,
+    }));
+  };
+
+  const addFaqItem = () => {
+    const list = [...getFaqList()];
+    list.push({
+      question: '',
+      answer: '',
+    });
+    setFormData((prev) => ({
+      ...prev,
+      faqs: list,
+    }));
+  };
+
+  const removeFaqItem = (index: number) => {
+    const list = getFaqList().filter((_, i) => i !== index);
+    setFormData((prev) => ({
+      ...prev,
+      faqs: list.length > 0 ? list : DEFAULT_FAQS,
+    }));
+  };
+
   const handleResetDefaults = () => {
     setFormData(DEFAULT_SITE_CONTENT);
     setErrorMsg(null);
@@ -299,6 +340,9 @@ export function AdminCmsModal({
     const cleanTrial = getFeatureList('trial_features').filter((x) => x.trim().length > 0);
     const cleanPlan15 = getFeatureList('plan_15_features').filter((x) => x.trim().length > 0);
     const cleanPlan30 = getFeatureList('plan_30_features').filter((x) => x.trim().length > 0);
+    const cleanFaqs = getFaqList().filter(
+      (f) => f.question.trim().length > 0 && f.answer.trim().length > 0
+    );
 
     const payload: SiteContent = {
       ...formData,
@@ -331,6 +375,7 @@ export function AdminCmsModal({
       support: {
         whatsappUrl: safeWa,
       },
+      faqs: cleanFaqs.length > 0 ? cleanFaqs : DEFAULT_FAQS,
     };
 
     setIsSaving(true);
@@ -390,33 +435,65 @@ export function AdminCmsModal({
           </button>
         </div>
 
-        {/* Modal Tabs: CMS vs Aktivasi Pelanggan */}
-        <div className="px-5 sm:px-6 pt-3 bg-white/80 border-b border-slate-200/60 flex items-center gap-2 shrink-0">
+        {/* Modal Tabs: CMS vs Aktivasi User vs Analitik */}
+        <div
+          className="px-4 sm:px-6 pt-3 pb-2 bg-white/80 border-b border-slate-200/60 flex items-center gap-1.5 sm:gap-2 overflow-x-auto shrink-0"
+          role="tablist"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={adminModalTab === 'cms'}
             onClick={() => setAdminModalTab('cms')}
-            className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer border-b-2 ${
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer border whitespace-nowrap shrink-0 ${
               adminModalTab === 'cms'
-                ? 'bg-purple-50 text-purple-900 border-purple-600'
-                : 'text-slate-600 hover:text-slate-900 border-transparent'
+                ? 'bg-purple-50 text-purple-900 border-purple-200 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900 border-transparent hover:bg-slate-100/70'
             }`}
           >
             Edit Konten CMS
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={adminModalTab === 'activate'}
             onClick={() => setAdminModalTab('activate')}
-            className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer border-b-2 ${
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer border whitespace-nowrap shrink-0 ${
               adminModalTab === 'activate'
-                ? 'bg-amber-50 text-amber-950 border-amber-600'
-                : 'text-slate-600 hover:text-slate-900 border-transparent'
+                ? 'bg-amber-50 text-amber-950 border-amber-200 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900 border-transparent hover:bg-slate-100/70'
             }`}
           >
-            Aktivasi Pelanggan (Admin)
+            Aktivasi User
           </button>
+          {canViewAnalytics && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={adminModalTab === 'analytics'}
+              onClick={() => setAdminModalTab('analytics')}
+              className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer border whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                adminModalTab === 'analytics'
+                  ? 'bg-sky-50 text-sky-950 border-sky-200 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900 border-transparent hover:bg-slate-100/70'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+              <span>Analitik</span>
+            </button>
+          )}
         </div>
 
-        {adminModalTab === 'activate' ? (
+        {adminModalTab === 'analytics' && canViewAnalytics ? (
+          <AdminAnalyticsTab
+            siteContent={formData}
+            onQuickActivate={(email) => {
+              setTargetEmail(email);
+              setActivateMsg(null);
+              setAdminModalTab('activate');
+            }}
+          />
+        ) : adminModalTab === 'activate' ? (
           <div className="p-5 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-5 bg-[#F8FAFC]">
             <div className="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm flex flex-col gap-4">
               <div>
@@ -1050,48 +1127,142 @@ export function AdminCmsModal({
               />
             </div>
           </section>
+
+          {/* 06. Pertanyaan yang Sering Ditanyakan (FAQ) */}
+          <section className="bg-white/85 border border-slate-200/70 rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-purple-600" />
+                <span>06. Pertanyaan yang Sering Ditanyakan (FAQ)</span>
+              </h3>
+              <button
+                type="button"
+                onClick={addFaqItem}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200/60 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah FAQ</span>
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Daftar pertanyaan dan jawaban empati untuk mengatasi keraguan kreator afiliasi pemula di Landing Page.
+            </p>
+
+            <div className="flex flex-col gap-3.5">
+              {getFaqList().map((faq, fIdx) => (
+                <div
+                  key={fIdx}
+                  className="p-3.5 sm:p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col gap-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-purple-700 tabular-nums">
+                      FAQ #{fIdx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      title="Hapus FAQ ini"
+                      disabled={getFaqList().length <= 1}
+                      onClick={() => removeFaqItem(fIdx)}
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div>
+                    <label htmlFor={`cms-faq-q-${fIdx}`} className={labelClass}>
+                      Pertanyaan #{fIdx + 1}
+                    </label>
+                    <input
+                      id={`cms-faq-q-${fIdx}`}
+                      type="text"
+                      required
+                      value={faq.question}
+                      onChange={(e) => updateFaqItem(fIdx, 'question', e.target.value)}
+                      placeholder="Tulis pertanyaan..."
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`cms-faq-a-${fIdx}`} className={labelClass}>
+                      Jawaban #{fIdx + 1}
+                    </label>
+                    <textarea
+                      id={`cms-faq-a-${fIdx}`}
+                      rows={3}
+                      required
+                      value={faq.answer}
+                      onChange={(e) => updateFaqItem(fIdx, 'answer', e.target.value)}
+                      placeholder="Tulis jawaban hangat & empatik..."
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={addFaqItem}
+              className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/60 transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Tambah Pertanyaan FAQ Baru</span>
+            </button>
+          </section>
         </div>
         )}
 
         {/* Sticky Modal Footer */}
-        <div className="px-5 sm:px-6 py-4 bg-white/90 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={handleResetDefaults}
-            className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 rounded-2xl transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Isi Bawaan</span>
-          </button>
+        <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-white/90 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          {adminModalTab === 'cms' ? (
+            <>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleResetDefaults}
+                className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 rounded-2xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Isi Bawaan</span>
+              </button>
 
-          <div className="flex items-center gap-2 ml-auto">
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={onClose}
+                  className="px-4 min-h-[44px] text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-2xl transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex items-center justify-center gap-2 px-5 min-h-[44px] text-xs sm:text-sm font-semibold text-white bg-[#111827] hover:bg-slate-800 active:scale-[0.98] rounded-2xl transition-all cursor-pointer shadow-sm disabled:opacity-60"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4 shrink-0" />
+                      <span>Simpan &amp; Publikasikan</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </>
+          ) : (
             <button
               type="button"
-              disabled={isSaving}
               onClick={onClose}
-              className="px-4 min-h-[44px] text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-2xl transition-colors cursor-pointer disabled:opacity-50"
+              className="ml-auto px-5 min-h-[42px] text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-2xl transition-colors cursor-pointer"
             >
-              Tutup
+              Tutup Panel Admin
             </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="inline-flex items-center justify-center gap-2 px-5 min-h-[44px] text-xs sm:text-sm font-semibold text-white bg-[#111827] hover:bg-slate-800 active:scale-[0.98] rounded-2xl transition-all cursor-pointer shadow-sm disabled:opacity-60"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  <span>Menyimpan...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4 shrink-0" />
-                  <span>Simpan &amp; Publikasikan</span>
-                </>
-              )}
-            </button>
-          </div>
+          )}
         </div>
       </form>
     </div>

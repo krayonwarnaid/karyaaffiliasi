@@ -1,4 +1,4 @@
-import type { SiteContent, SiteContentFeatureItem } from '../types';
+import type { SiteContent, SiteContentFaqItem, SiteContentFeatureItem } from '../types';
 
 export const ADMIN_EMAIL = 'krayonwarna.id@gmail.com';
 export const SITE_CONTENT_ROW_ID = 'landing_page';
@@ -37,6 +37,39 @@ export const DEFAULT_PLAN_30_FEATURES: string[] = [
 
 export const DEFAULT_WINME_LINK_15 = 'https://winme.id/bayaronline/pl/INV-20261211-237785';
 export const DEFAULT_WINME_LINK_30 = 'https://winme.id/bayaronline/pl/INV-20261211-237786';
+
+export const DEFAULT_FAQS: SiteContentFaqItem[] = [
+  {
+    question:
+      'Sudah rajin upload tapi video mentok 200 views dan keranjang kuning nol terus. Emang skrip dari sini ngaruh?',
+    answer:
+      "Jujur, penonton TikTok dan Shopee langsung nge-scroll kalau 3 detik pertama terdengar kayak sales baca brosur. AI kami meracik kalimat pembuka (hook) dan alur cerita dari sudut pandang 'curhat masalah pembeli'—bukan sekadar nyebutin spesifikasi barang—supaya orang betah nonton sampai habis dan tergerak klik keranjang.",
+  },
+  {
+    question:
+      'Aku pemula banget dan selalu belibet/mati gaya tiap ngomong depan kamera HP. Gimana solusinya?',
+    answer:
+      'Tenang, kamu nggak perlu hafalan naskah atau jago public speaking kok. Begitu skrip jadi, tinggal buka fitur Teleprompter Studio langsung di layar HP-mu. Teksnya bakal jalan pelan di layar dekat kamera, jadi kamu cukup baca santai kayak lagi ngobrol sama teman—sekali rekam langsung jadi tanpa ngulang puluhan kali.',
+  },
+  {
+    question:
+      'Modal masih pas-pasan dan belum punya barang fisiknya di rumah, cuma punya foto dari toko. Tetap bisa bikin konten?',
+    answer:
+      "Bisa banget! Justru fitur utama KaryaAfiliasi dibuat buat kamu yang main metode 'tanpa stok barang'. Cukup screenshot halaman produk di Shopee atau TikTok Shop, unggah ke sini, dan AI otomatis membaca keunggulan serta promo produknya menjadi naskah ulasan yang meyakinkan.",
+  },
+  {
+    question:
+      'Takut akun kena shadowban atau dianggap konten spam karena banyak yang pakai AI. Aman nggak?',
+    answer:
+      'Ini yang paling sering bikin kreator pemula gagal panen. Berbeda dari AI umum yang bahasanya kaku dan berulang, sistem kami punya filter otomatis yang menyaring kata-kata sensitif/klaim berlebihan pemutus jangkauan, sekaligus mengacak variasi gaya bahasa (Gen Z, Mahasiswa, Pekerja, sampai Ibu Rumah Tangga) biar naskahmu tetap unik dan natural.',
+  },
+  {
+    question:
+      'Kalau aku ambil paket 15 hari atau 30 hari, emang sepadan sama komisi yang bakal didapat?',
+    answer:
+      'Coba hitung santai: paket 30 hari cuma Rp 59.000—artinya nggak sampai Rp 2.000 per hari (lebih murah dari parkir motor). Cukup pecah telur 1 sampai 2 produk aja selama sebulan, modal langgananmu sudah balik dan sisanya bersih jadi keuntungan, daripada terus-terusan buang waktu berjam-jam bengong mikirin ide konten.',
+  },
+];
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   hero_image_url: DEFAULT_HERO_IMAGE_URL,
@@ -108,6 +141,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   about_description:
     'KaryaAfiliasi dibangun untuk membantu kreator TikTok Shop, Shopee Video, IG Reels, dan YouTube Shorts mengubah 1 screenshot produk menjadi paket konten siap rekam (Hook, Skrip Teleprompter, & Caption) dalam hitungan detik—langsung dari HP tanpa perlu skill copywriting.',
+  faqs: DEFAULT_FAQS,
 };
 
 function asText(val: unknown, fallback: string): string {
@@ -119,6 +153,20 @@ function asStringArray(raw: unknown, fallback: string[]): string[] {
   const list = raw
     .map((item) => (typeof item === 'string' ? item.trim() : ''))
     .filter((item) => item.length > 0);
+  return list.length > 0 ? list : [...fallback];
+}
+
+function asFaqArray(raw: unknown, fallback: SiteContentFaqItem[]): SiteContentFaqItem[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const list = raw
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as Record<string, unknown>;
+      const q = typeof rec.question === 'string' ? rec.question.trim() : '';
+      const a = typeof rec.answer === 'string' ? rec.answer.trim() : '';
+      return q && a ? { question: q, answer: a } : null;
+    })
+    .filter((item): item is SiteContentFaqItem => Boolean(item));
   return list.length > 0 ? list : [...fallback];
 }
 
@@ -318,5 +366,6 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
     ),
     winme_link_15: sanitizeSafeHttpUrl(asText(obj.winme_link_15 || pricingObj.winme_link_15, DEFAULT_WINME_LINK_15)) || DEFAULT_WINME_LINK_15,
     winme_link_30: sanitizeSafeHttpUrl(asText(obj.winme_link_30 || pricingObj.winme_link_30, DEFAULT_WINME_LINK_30)) || DEFAULT_WINME_LINK_30,
+    faqs: asFaqArray(obj.faqs, DEFAULT_FAQS),
   };
 }

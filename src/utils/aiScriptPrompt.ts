@@ -313,23 +313,55 @@ export function normalizeTargetCampaign(rawItem: unknown): TargetCampaign {
     item.captions && typeof item.captions === 'object' ? item.captions : {}
   ) as Partial<TargetCampaign['captions']>;
 
-  const narration =
-    typeof rawScript.spoken_narration_full === 'string' ? rawScript.spoken_narration_full : '';
-  const words = countWordsSimple(narration);
-  const estimatedSeconds = Math.max(12, Math.min(30, Math.round(words / 2.6)));
+  const rawNarration =
+    typeof rawScript.spoken_narration_full === 'string'
+      ? rawScript.spoken_narration_full
+      : typeof item.spoken_narration_full === 'string'
+        ? item.spoken_narration_full
+        : '';
 
   const hooks = Array.isArray(item.hooks)
-    ? item.hooks
-        .filter((h) => h && typeof h === 'object')
-        .map((h) => ({
-          type: (h.type || 'Problem-Agitate (Curhat Masalah)') as TargetCampaign['hooks'][number]['type'],
-          text: typeof h.text === 'string' ? h.text : '',
-        }))
+    ? (item.hooks as unknown[])
+        .map((h) => {
+          if (typeof h === 'string' && h.trim()) {
+            return {
+              type: 'Problem-Agitate (Curhat Masalah)' as TargetCampaign['hooks'][number]['type'],
+              text: h.trim(),
+            };
+          }
+          if (h && typeof h === 'object') {
+            const hookObj = h as { type?: unknown; text?: unknown };
+            return {
+              type: ((typeof hookObj.type === 'string' && hookObj.type.trim()) ||
+                'Problem-Agitate (Curhat Masalah)') as TargetCampaign['hooks'][number]['type'],
+              text: typeof hookObj.text === 'string' ? hookObj.text : '',
+            };
+          }
+          return null;
+        })
+        .filter((h): h is TargetCampaign['hooks'][number] => Boolean(h))
     : [];
 
-  const teleprompterLines = Array.isArray(rawScript.teleprompter_lines)
-    ? rawScript.teleprompter_lines.filter((l): l is string => typeof l === 'string')
+  const rawTeleprompterLines = Array.isArray(rawScript.teleprompter_lines)
+    ? rawScript.teleprompter_lines.filter((l): l is string => typeof l === 'string' && l.trim() !== '')
     : [];
+
+  const narration = rawNarration.trim()
+    ? rawNarration
+    : rawTeleprompterLines.join(' ').trim();
+
+  const teleprompterLines =
+    rawTeleprompterLines.length > 0
+      ? rawTeleprompterLines
+      : narration
+        ? narration
+            .split(/(?<=[.!?])\s+/)
+            .map((part) => part.trim())
+            .filter(Boolean)
+        : [];
+
+  const words = countWordsSimple(narration);
+  const estimatedSeconds = Math.max(12, Math.min(30, Math.round(words / 2.6)));
 
   const pinnedComments = Array.isArray(item.pinned_comments)
     ? item.pinned_comments.filter((c): c is string => typeof c === 'string')
@@ -339,7 +371,9 @@ export function normalizeTargetCampaign(rawItem: unknown): TargetCampaign {
     target_audience:
       typeof item.target_audience === 'string' && item.target_audience.trim()
         ? item.target_audience
-        : 'Target Pembeli',
+        : typeof item.persona === 'string' && item.persona.trim()
+          ? item.persona
+          : 'Target Pembeli',
     pain_point_angle: typeof item.pain_point_angle === 'string' ? item.pain_point_angle : '',
     hooks,
     video_script: {
@@ -365,8 +399,41 @@ export function normalizeTargetCampaign(rawItem: unknown): TargetCampaign {
   };
 }
 
-export function normalizeGeneratedCampaigns(raw: unknown): GeneratedCampaignOutput {
-  const list = Array.isArray(raw) ? raw : [raw];
+function looksLikeTargetCampaign(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const obj = value as Record<string, unknown>;
+  return (
+    typeof obj.target_audience === 'string' ||
+    typeof obj.persona === 'string' ||
+    (obj.video_script !== null && typeof obj.video_script === 'object') ||
+    Array.isArray(obj.hooks) ||
+    typeof obj.spoken_narration_full === 'string'
+  );
+}
+
+export function normalizeGeneratedCampaigns(
+  raw: unknown,
+  fallbackMeta?: { productName?: string; coreSellingPoint?: string }
+): GeneratedCampaignOutput {
+  const unwrapped = unwrapGeminiCandidateOrResult(raw);
+  const fallbackName = fallbackMeta?.productName?.trim() || 'Produk Pilihan';
+  const fallbackPoint =
+    fallbackMeta?.coreSellingPoint?.trim() ||
+    'Produk unggulan siap dipromosikan ke berbagai segmen pembeli.';
+
+  if (Array.isArray(unwrapped) && unwrapped.length > 0 && unwrapped.every(looksLikeTargetCampaign)) {
+    return [
+      {
+        product_summary: {
+          product_name: fallbackName,
+          core_selling_point: fallbackPoint,
+        },
+        campaigns_by_target: unwrapped.map(normalizeTargetCampaign),
+      },
+    ];
+  }
+
+  const list = Array.isArray(unwrapped) ? unwrapped : [unwrapped];
   const normalized = list
     .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
     .map((entry): CampaignOutputItem => {
@@ -379,19 +446,25 @@ export function normalizeGeneratedCampaigns(raw: unknown): GeneratedCampaignOutp
       const productName =
         (typeof summaryObj.product_name === 'string' && summaryObj.product_name.trim()) ||
         (typeof entry.product_name === 'string' && entry.product_name.trim()) ||
-        'Produk Pilihan';
+        (typeof entry.productName === 'string' && entry.productName.trim()) ||
+        fallbackName;
 
       const coreSellingPoint =
         (typeof summaryObj.core_selling_point === 'string' &&
           summaryObj.core_selling_point.trim()) ||
         (typeof entry.core_selling_point === 'string' && entry.core_selling_point.trim()) ||
-        'Produk unggulan siap dipromosikan ke berbagai segmen pembeli.';
+        (typeof entry.productDetails === 'string' && entry.productDetails.trim()) ||
+        fallbackPoint;
 
       const rawCampaigns = Array.isArray(entry.campaigns_by_target)
         ? entry.campaigns_by_target
         : Array.isArray(entry.scripts)
           ? entry.scripts
-          : [];
+          : Array.isArray(entry.personas)
+            ? entry.personas
+            : looksLikeTargetCampaign(entry)
+              ? [entry]
+              : [];
 
       return {
         product_summary: {
@@ -400,7 +473,8 @@ export function normalizeGeneratedCampaigns(raw: unknown): GeneratedCampaignOutp
         },
         campaigns_by_target: rawCampaigns.map(normalizeTargetCampaign),
       };
-    });
+    })
+    .filter((item) => item.campaigns_by_target.length > 0);
 
   if (normalized.length === 0 || normalized[0].campaigns_by_target.length === 0) {
     throw new Error('Struktur skrip belum lengkap, silakan klik tombol Buat Skrip sekali lagi.');

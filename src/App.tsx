@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   AlertCircle,
@@ -7,10 +7,13 @@ import {
   Download,
   FileSpreadsheet,
   History,
+  Lock,
   LogOut,
   Plus,
+  Share2,
   ShieldCheck,
   Sparkles,
+  Users,
   Wand2,
   X,
 } from 'lucide-react';
@@ -19,6 +22,7 @@ import type {
   GeneratedCampaignOutput,
   PersonaOption,
   PlanType,
+  PlatformFilter,
   PlatformFocus,
   SavedCampaign,
   SiteContent,
@@ -36,6 +40,7 @@ import {
   supabase,
   upsertSiteContent,
 } from './lib/supabase';
+import { getReferralMetadata, trackEvent } from './lib/analytics';
 import {
   buildGenerateCampaignPayload,
   buildRegeneratePersonaPayload,
@@ -45,6 +50,14 @@ import {
   normalizeTargetCampaign,
   type GenerateScriptEdgeBody,
 } from './utils/aiScriptPrompt';
+import {
+  filterCampaignsForUser,
+  loadSavedCampaignsFromStorage,
+  MAX_SAVED_CAMPAIGNS,
+  normalizePlatformFocus,
+  normalizeSavedCampaign,
+  persistSavedCampaignsToStorage,
+} from './utils/campaignHistory';
 import { ProductBriefForm } from './components/ProductBriefForm';
 import { EmptyWorkspace } from './components/EmptyWorkspace';
 import { PersonaCard } from './components/PersonaCard';
@@ -64,8 +77,21 @@ type AppView = 'landing' | 'workspace';
 type TopSection = 'generator' | 'history' | 'guidelines';
 type WorkspaceTab = 'cards' | 'matrix' | 'json';
 
-const STORAGE_KEY = 'karyaafiliasi_campaigns_v2';
+export const PLATFORM_FILTER_OPTIONS: Array<{
+  id: PlatformFilter;
+  label: string;
+  shortLabel: string;
+  dotColor: string;
+}> = [
+  { id: 'ALL', label: 'Semua Platform', shortLabel: 'Semua', dotColor: 'bg-slate-400' },
+  { id: 'TikTok', label: 'TikTok', shortLabel: 'TikTok', dotColor: 'bg-cyan-500' },
+  { id: 'Shopee', label: 'Shopee', shortLabel: 'Shopee', dotColor: 'bg-orange-500' },
+  { id: 'Reels', label: 'Reels', shortLabel: 'Reels', dotColor: 'bg-pink-500' },
+  { id: 'Shorts', label: 'Shorts', shortLabel: 'Shorts', dotColor: 'bg-red-500' },
+];
+
 const POST_AUTH_ACTION_KEY = 'ka_post_auth_action';
+const PAGE_VIEW_SESSION_KEY = 'ka_page_view_tracked_v1';
 const FRIENDLY_BUSY_ERROR = 'Server AI sedang padat, silakan klik tombol Generate sekali lagi.';
 
 class QuotaExhaustedError extends Error {
@@ -84,8 +110,11 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<TopSection>('generator');
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('cards');
   const [selectedAudienceFilter, setSelectedAudienceFilter] = useState<string>('ALL');
+  const [selectedPlatformFilter, setSelectedPlatformFilter] = useState<PlatformFilter>('ALL');
 
   const [session, setSession] = useState<Session | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const lastTrackedLoginTokenRef = useRef<string | null>(null);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [showAdminCmsModal, setShowAdminCmsModal] = useState(false);
   const [cmsSuccessToast, setCmsSuccessToast] = useState<string | null>(null);
@@ -94,6 +123,11 @@ export default function App() {
   const [upgradeInitialPlan, setUpgradeInitialPlan] = useState<PlanType>('30_days');
   const [upgradeReasonQuota, setUpgradeReasonQuota] = useState(false);
   const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
+  const [proGateToast, setProGateToast] = useState<string | null>(null);
+  const proToastTimerRef = useRef<number | null>(null);
+  const [historyLoadedToast, setHistoryLoadedToast] = useState<string | null>(null);
+  const historyToastTimerRef = useRef<number | null>(null);
+  const resultsSectionRef = useRef<HTMLElement | null>(null);
   const [accountStatus, setAccountStatus] = useState<AccountStatus>({
     free_tokens_left: 3,
     valid_until: null,
@@ -121,22 +155,27 @@ export default function App() {
   const [copiedAll, setCopiedAll] = useState(false);
   const [teleprompterCampaign, setTeleprompterCampaign] = useState<TargetCampaign | null>(null);
 
-  const [savedCampaigns, setSavedCampaigns] = useState<SavedCampaign[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as SavedCampaign[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [activeCampaignId, setActiveCampaignId] = useState<string | null>(null);
+  const [savedCampaigns, setSavedCampaigns] = useState<SavedCampaign[]>(() =>
+    loadSavedCampaignsFromStorage()
+  );
+
+  const updateSavedCampaigns = useCallback(
+    (updater: (prev: SavedCampaign[]) => SavedCampaign[]) => {
+      setSavedCampaigns((prev) => {
+        const next = updater(prev).slice(0, MAX_SAVED_CAMPAIGNS);
+        persistSavedCampaignsToStorage(next);
+        return next;
+      });
+    },
+    []
+  );
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedCampaigns));
-    } catch {
-      // Ignore storage quota issues
-    }
+    persistSavedCampaignsToStorage(savedCampaigns);
   }, [savedCampaigns]);
+
+  const visibleSavedCampaigns = filterCampaignsForUser(savedCampaigns, session?.user?.email);
 
   const refreshSubscription = useCallback(async (userId: string) => {
     const status = await fetchUserSubscription(userId);
@@ -169,6 +208,39 @@ export default function App() {
     }
   }, []);
 
+  const trackSignInIfNew = useCallback((activeSession: Session | null) => {
+    const user = activeSession?.user;
+    if (!user?.id || !user.email) return;
+    const signature = `${user.id}:${user.last_sign_in_at || activeSession?.access_token || ''}`;
+    if (lastTrackedLoginTokenRef.current === signature) return;
+    try {
+      if (localStorage.getItem('ka_last_login_sig_v1') === signature) {
+        lastTrackedLoginTokenRef.current = signature;
+        return;
+      }
+      localStorage.setItem('ka_last_login_sig_v1', signature);
+    } catch {
+      // Ignore storage access issues
+    }
+    lastTrackedLoginTokenRef.current = signature;
+
+    const createdMs = user.created_at ? new Date(user.created_at).getTime() : NaN;
+    const lastSignInMs = user.last_sign_in_at ? new Date(user.last_sign_in_at).getTime() : NaN;
+    const isNewUser =
+      Number.isFinite(createdMs) &&
+      Number.isFinite(lastSignInMs) &&
+      Math.abs(lastSignInMs - createdMs) < 120000;
+
+    void trackEvent('signup_login', {
+      userEmail: user.email,
+      metadata: {
+        provider: user.app_metadata?.provider || 'google',
+        is_new_user: isNewUser,
+        ...getReferralMetadata(),
+      },
+    });
+  }, []);
+
   useEffect(() => {
     let mounted = true;
 
@@ -176,7 +248,9 @@ export default function App() {
       if (!mounted) return;
       const initialSession = data.session ?? null;
       setSession(initialSession);
+      setAuthChecked(true);
       if (initialSession) {
+        trackSignInIfNew(initialSession);
         applyPostAuthAction(initialSession);
       }
     });
@@ -184,10 +258,13 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
+      setAuthChecked(true);
       if (event === 'SIGNED_IN' && nextSession) {
+        trackSignInIfNew(nextSession);
         applyPostAuthAction(nextSession);
       }
       if (event === 'SIGNED_OUT') {
+        lastTrackedLoginTokenRef.current = null;
         setAccountStatus({ free_tokens_left: 3, valid_until: null, plan_type: 'free' });
         setShowUpgradeModal(false);
         setAppView('landing');
@@ -198,7 +275,21 @@ export default function App() {
       mounted = false;
       listener.subscription.unsubscribe();
     };
-  }, [applyPostAuthAction]);
+  }, [applyPostAuthAction, trackSignInIfNew]);
+
+  useEffect(() => {
+    if (!authChecked || isSuccessRedirect || appView !== 'landing') return;
+    try {
+      if (sessionStorage.getItem(PAGE_VIEW_SESSION_KEY)) return;
+      sessionStorage.setItem(PAGE_VIEW_SESSION_KEY, '1');
+    } catch {
+      // Proceed even if sessionStorage is unavailable
+    }
+    void trackEvent('page_view', {
+      userEmail: session?.user?.email ?? null,
+      metadata: getReferralMetadata(),
+    });
+  }, [authChecked, isSuccessRedirect, appView, session?.user?.email]);
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -249,9 +340,11 @@ export default function App() {
     setCustomTargetText('');
     setProductImage(null);
     setResult(null);
+    setActiveCampaignId(null);
     setErrorMessage(null);
     setWorkspaceTab('cards');
     setSelectedAudienceFilter('ALL');
+    setSelectedPlatformFilter('ALL');
     setActiveSection('generator');
   };
 
@@ -343,6 +436,16 @@ export default function App() {
       setResult(generated);
       setWorkspaceTab('cards');
       setSelectedAudienceFilter('ALL');
+      setSelectedPlatformFilter('ALL');
+      void trackEvent('generate_script', {
+        userEmail: session.user?.email ?? null,
+        metadata: {
+          mode: 'campaign',
+          platform_focus: platformFocus,
+          has_image: Boolean(productImage),
+          target_count: generated[0]?.campaigns_by_target?.length || 0,
+        },
+      });
 
       const resolvedProductName =
         productName.trim() ||
@@ -350,17 +453,19 @@ export default function App() {
         'Produk dari Screenshot';
 
       const entry: SavedCampaign = {
-        id: `cmp-${Date.now()}`,
+        id: `cmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         createdAt: new Date().toISOString(),
         productName: resolvedProductName,
         productDetails:
           productDetails.trim() ||
           generated[0]?.product_summary?.core_selling_point ||
           '',
-        platformFocus,
+        platformFocus: normalizePlatformFocus(platformFocus),
         result: generated,
+        userEmail: session.user?.email ? session.user.email.toLowerCase() : null,
       };
-      setSavedCampaigns((prev) => [entry, ...prev].slice(0, 20));
+      setActiveCampaignId(entry.id);
+      updateSavedCampaigns((prev) => [entry, ...prev.filter((item) => item.id !== entry.id)]);
     } catch (err) {
       if (err instanceof QuotaExhaustedError) {
         setAccountStatus((prev) => ({ ...prev, free_tokens_left: 0 }));
@@ -430,12 +535,27 @@ export default function App() {
           : rawTarget;
       const updatedTarget = normalizeTargetCampaign(unwrappedTarget);
 
-      setResult((prev) => {
-        if (!prev || !prev[0]) return prev;
-        const nextList = (prev[0].campaigns_by_target || []).map((item, idx) =>
+      if (result && result[0]) {
+        const nextList = (result[0].campaigns_by_target || []).map((item, idx) =>
           idx === index ? updatedTarget : item
         );
-        return [{ ...prev[0], campaigns_by_target: nextList }, ...prev.slice(1)];
+        const nextResult = [{ ...result[0], campaigns_by_target: nextList }, ...result.slice(1)];
+        setResult(nextResult);
+        if (activeCampaignId) {
+          updateSavedCampaigns((items) =>
+            items.map((saved) =>
+              saved.id === activeCampaignId ? { ...saved, result: nextResult } : saved
+            )
+          );
+        }
+      }
+      void trackEvent('generate_script', {
+        userEmail: session.user?.email ?? null,
+        metadata: {
+          mode: 'regenerate_persona',
+          platform_focus: platformFocus,
+          target_audience: matchedPersona.name,
+        },
       });
     } catch (err) {
       if (err instanceof QuotaExhaustedError) {
@@ -455,54 +575,79 @@ export default function App() {
   };
 
   const handleApplyHookToScript = (index: number, hookText: string) => {
-    setResult((prev) => {
-      if (!prev || !prev[0]) return prev;
-      const nextList = (prev[0].campaigns_by_target || []).map((item, idx) => {
-        if (idx !== index) return item;
-        const lines = [...(item?.video_script?.teleprompter_lines || [])];
-        const oldLine1 = lines[0] || '';
-        lines[0] = hookText;
+    if (!result || !result[0]) return;
+    const nextList = (result[0].campaigns_by_target || []).map((item, idx) => {
+      if (idx !== index) return item;
+      const lines = [...(item?.video_script?.teleprompter_lines || [])];
+      const oldLine1 = lines[0] || '';
+      lines[0] = hookText;
 
-        const narration = item?.video_script?.spoken_narration_full || '';
-        const updatedNarration =
-          oldLine1 && narration.startsWith(oldLine1)
-            ? `${hookText}${narration.slice(oldLine1.length)}`
-            : [hookText, ...lines.slice(1)].join(' ');
+      const narration = item?.video_script?.spoken_narration_full || '';
+      const updatedNarration =
+        oldLine1 && narration.startsWith(oldLine1)
+          ? `${hookText}${narration.slice(oldLine1.length)}`
+          : [hookText, ...lines.slice(1)].join(' ');
 
-        const words = countWords(updatedNarration);
-        return {
-          ...item,
-          video_script: {
-            ...(item?.video_script || {
-              visual_direction: '',
-              on_screen_text: '',
-            }),
-            spoken_narration_full: updatedNarration,
-            teleprompter_lines: lines,
-            estimated_duration_sec: estimateReadingSeconds(words),
-          },
-        };
-      });
-      return [{ ...prev[0], campaigns_by_target: nextList }, ...prev.slice(1)];
+      const words = countWords(updatedNarration);
+      return {
+        ...item,
+        video_script: {
+          ...(item?.video_script || {
+            visual_direction: '',
+            on_screen_text: '',
+          }),
+          spoken_narration_full: updatedNarration,
+          teleprompter_lines: lines,
+          estimated_duration_sec: estimateReadingSeconds(words),
+        },
+      };
     });
+    const nextResult = [{ ...result[0], campaigns_by_target: nextList }, ...result.slice(1)];
+    setResult(nextResult);
+    if (activeCampaignId) {
+      updateSavedCampaigns((items) =>
+        items.map((saved) =>
+          saved.id === activeCampaignId ? { ...saved, result: nextResult } : saved
+        )
+      );
+    }
   };
 
   const handleCopyAllScripts = async () => {
     if (!activeCampaignGroup) return;
     const text = (activeCampaignGroup.campaigns_by_target || [])
-      .map((item, index) =>
-        [
-          `=== ${index + 1}. ${(item?.target_audience || 'Target Pembeli').toUpperCase()} ===`,
+      .map((item, index) => {
+        const platformLines =
+          selectedPlatformFilter === 'TikTok'
+            ? [`Caption TikTok Shop: ${item?.captions?.tiktok_shopee || ''}`]
+            : selectedPlatformFilter === 'Shopee'
+            ? [`Caption Shopee Video: ${item?.captions?.tiktok_shopee || ''}`]
+            : selectedPlatformFilter === 'Reels'
+            ? [`Caption Instagram Reels: ${item?.captions?.instagram_reels || ''}`]
+            : selectedPlatformFilter === 'Shorts'
+            ? [
+                `Caption YouTube Shorts: ${
+                  item?.captions?.tiktok_shopee || item?.captions?.instagram_reels || ''
+                } #Shorts`,
+              ]
+            : [
+                `Caption TikTok/Shopee: ${item?.captions?.tiktok_shopee || ''}`,
+                `Caption IG Reels: ${item?.captions?.instagram_reels || ''}`,
+              ];
+
+        return [
+          `=== ${index + 1}. ${(item?.target_audience || 'Target Pembeli').toUpperCase()} [${
+            selectedPlatformFilter === 'ALL' ? 'Multi-Platform' : selectedPlatformFilter
+          }] ===`,
           `Pain Point: ${item?.pain_point_angle || ''}`,
           `Teks Layar: ${item?.video_script?.on_screen_text || ''}`,
           `Naskah Utuh: ${item?.video_script?.spoken_narration_full || ''}`,
           `Visual: ${item?.video_script?.visual_direction || ''}`,
-          `Caption TikTok/Shopee: ${item?.captions?.tiktok_shopee || ''}`,
-          `Caption IG Reels: ${item?.captions?.instagram_reels || ''}`,
+          ...platformLines,
           `Pinned Comment 1: ${item?.pinned_comments?.[0] || ''}`,
           `Pinned Comment 2: ${item?.pinned_comments?.[1] || ''}`,
-        ].join('\n')
-      )
+        ].join('\n');
+      })
       .join('\n\n');
 
     try {
@@ -515,23 +660,85 @@ export default function App() {
   };
 
   const handleLoadCampaign = (campaign: SavedCampaign) => {
-    setProductName(campaign?.productName || '');
-    setProductDetails(campaign?.productDetails || '');
-    setPlatformFocus(campaign?.platformFocus || 'Semua Platform');
-    try {
-      setResult(normalizeGeneratedCampaigns(campaign?.result));
-      setErrorMessage(null);
-    } catch {
-      setResult(null);
-      setErrorMessage('Data kampanye lama tidak lengkap. Silakan buat ulang skrip baru.');
-    }
+    const normalizedEntry = normalizeSavedCampaign(campaign);
+    const resolvedName =
+      normalizedEntry?.productName ||
+      campaign?.productName ||
+      campaign?.result?.[0]?.product_summary?.product_name ||
+      'Produk Pilihan';
+    const resolvedDetails =
+      normalizedEntry?.productDetails ||
+      campaign?.productDetails ||
+      campaign?.result?.[0]?.product_summary?.core_selling_point ||
+      '';
+    const resolvedPlatform = normalizePlatformFocus(
+      normalizedEntry?.platformFocus ?? campaign?.platformFocus
+    );
+
+    setProductName(resolvedName);
+    setProductDetails(resolvedDetails);
+    setPlatformFocus(resolvedPlatform);
+    setProductImage(null);
+    setIsGenerating(false);
+    setRegeneratingIndex(null);
+    setTeleprompterCampaign(null);
     setWorkspaceTab('cards');
     setSelectedAudienceFilter('ALL');
+    setSelectedPlatformFilter('ALL');
+
+    let loadedOk = false;
+    if (normalizedEntry?.result) {
+      setResult(normalizedEntry.result);
+      setActiveCampaignId(normalizedEntry.id);
+      setErrorMessage(null);
+      loadedOk = true;
+    } else {
+      try {
+        const fallbackResult = normalizeGeneratedCampaigns(campaign?.result ?? campaign, {
+          productName: resolvedName,
+          coreSellingPoint: resolvedDetails,
+        });
+        setResult(fallbackResult);
+        setActiveCampaignId(campaign?.id || null);
+        setErrorMessage(null);
+        loadedOk = true;
+      } catch {
+        setResult(null);
+        setActiveCampaignId(null);
+        setErrorMessage('Data kampanye lama tidak lengkap. Silakan buat ulang skrip baru.');
+      }
+    }
+
+    setAppView('workspace');
     setActiveSection('generator');
+
+    if (loadedOk) {
+      setHistoryLoadedToast(`Skrip "${resolvedName}" berhasil dibuka dari riwayat.`);
+      if (historyToastTimerRef.current !== null) {
+        window.clearTimeout(historyToastTimerRef.current);
+      }
+      historyToastTimerRef.current = window.setTimeout(() => {
+        setHistoryLoadedToast(null);
+        historyToastTimerRef.current = null;
+      }, 2800);
+    }
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (window.innerWidth < 1024 && resultsSectionRef.current) {
+          resultsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    });
   };
 
   const handleDeleteCampaign = (id: string) => {
-    setSavedCampaigns((prev) => prev.filter((item) => item.id !== id));
+    updateSavedCampaigns((prev) => prev.filter((item) => item.id !== id));
+    if (activeCampaignId === id) {
+      setActiveCampaignId(null);
+    }
   };
 
   const visibleTargets =
@@ -541,7 +748,25 @@ export default function App() {
           .map((item, idx) => ({ item, idx }))
           .filter(({ item }) => item.target_audience === selectedAudienceFilter);
 
+  const handleTrackDemoClick = (productId: string, productLabel: string) => {
+    void trackEvent('click_demo_or_cta', {
+      userEmail: session?.user?.email ?? null,
+      metadata: {
+        action: 'demo_card',
+        product_id: productId,
+        product_label: productLabel,
+      },
+    });
+  };
+
   const handleRequestOpenWorkspace = () => {
+    void trackEvent('click_demo_or_cta', {
+      userEmail: session?.user?.email ?? null,
+      metadata: {
+        action: 'open_workspace_cta',
+        is_logged_in: Boolean(session),
+      },
+    });
     if (!session) {
       try {
         sessionStorage.setItem(POST_AUTH_ACTION_KEY, 'workspace');
@@ -557,6 +782,14 @@ export default function App() {
   };
 
   const handleRequestSelectPlan = (plan: PlanType) => {
+    void trackEvent('click_demo_or_cta', {
+      userEmail: session?.user?.email ?? null,
+      metadata: {
+        action: 'select_plan_cta',
+        plan_code: plan === '15_days' ? 'SITARGET' : 'SIAKTIF',
+        is_logged_in: Boolean(session),
+      },
+    });
     if (!session) {
       try {
         sessionStorage.setItem(POST_AUTH_ACTION_KEY, `upgrade_${plan}`);
@@ -611,6 +844,37 @@ export default function App() {
   const isPaidActive = Boolean(
     accountStatus?.is_subscribed || isSubscriptionActive(accountStatus?.valid_until)
   );
+
+  useEffect(() => {
+    return () => {
+      if (proToastTimerRef.current !== null) {
+        window.clearTimeout(proToastTimerRef.current);
+      }
+      if (historyToastTimerRef.current !== null) {
+        window.clearTimeout(historyToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleOpenTeleprompter = (campaign: TargetCampaign) => {
+    if (isPaidActive) {
+      setTeleprompterCampaign(campaign);
+      return;
+    }
+    setProGateToast(
+      'Buka fitur Teleprompter Anti-Gagap dengan paket SITARGET atau SIAKTIF!'
+    );
+    if (proToastTimerRef.current !== null) {
+      window.clearTimeout(proToastTimerRef.current);
+    }
+    proToastTimerRef.current = window.setTimeout(() => {
+      setProGateToast(null);
+      proToastTimerRef.current = null;
+    }, 4500);
+    setUpgradeReasonQuota(false);
+    setUpgradeInitialPlan('30_days');
+    setShowUpgradeModal(true);
+  };
   const validUntilFormatted = accountStatus?.valid_until
     ? formatValidUntilShort(accountStatus.valid_until)
     : '';
@@ -679,6 +943,7 @@ export default function App() {
       <AdminCmsModal
         isOpen={showAdminCmsModal}
         initialContent={siteContent}
+        userEmail={session?.user?.email ?? null}
         onClose={() => setShowAdminCmsModal(false)}
         onSave={handleSaveSiteContent}
       />
@@ -707,6 +972,7 @@ export default function App() {
           isAdmin={isAdmin}
           onOpenWorkspace={handleRequestOpenWorkspace}
           onSelectPlan={handleRequestSelectPlan}
+          onTrackDemoClick={handleTrackDemoClick}
         />
         <AuthModal
           isOpen={showAuthModal}
@@ -773,7 +1039,7 @@ export default function App() {
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
-              Riwayat
+              Riwayat{visibleSavedCampaigns.length > 0 ? ` (${visibleSavedCampaigns.length})` : ''}
             </button>
             <button
               type="button"
@@ -825,8 +1091,8 @@ export default function App() {
 
       {/* Main Content (pb-28 on mobile to clear floating bottom nav) */}
       <main
-        className={`relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:pt-8 ${
-          isAdmin ? 'md:pb-20' : 'md:pb-8'
+        className={`relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 pt-5 md:pt-8 ${
+          isAdmin ? 'pb-40 md:pb-20' : 'pb-28 md:pb-8'
         }`}
       >
         {subscriptionNotice && (
@@ -848,9 +1114,14 @@ export default function App() {
         {activeSection === 'history' && (
           <div className="max-w-4xl mx-auto">
             <HistoryView
-              campaigns={savedCampaigns}
+              campaigns={visibleSavedCampaigns}
+              activeCampaignId={activeCampaignId}
               onLoadCampaign={handleLoadCampaign}
               onDeleteCampaign={handleDeleteCampaign}
+              onGoToGenerator={() => {
+                setActiveSection('generator');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
           </div>
         )}
@@ -887,7 +1158,10 @@ export default function App() {
             </aside>
 
             {/* Right Results Viewport */}
-            <section className="min-w-0 flex flex-col gap-5">
+            <section
+              ref={resultsSectionRef}
+              className="min-w-0 flex flex-col gap-5 scroll-mt-32 lg:scroll-mt-24"
+            >
               {errorMessage && (
                 <div
                   role="alert"
@@ -944,7 +1218,10 @@ export default function App() {
                           {activeCampaignGroup?.product_summary?.product_name || 'Produk Pilihan'}
                         </h1>
                         <p className="text-xs text-slate-500 mt-1 tabular-nums">
-                          {targetCampaigns.length} segmen target audiens · {platformFocus}
+                          {targetCampaigns.length} segmen target audiens ·{' '}
+                          {selectedPlatformFilter === 'ALL'
+                            ? platformFocus
+                            : `Filter: ${selectedPlatformFilter}`}
                         </p>
                       </div>
                       <button
@@ -960,7 +1237,11 @@ export default function App() {
                         ) : (
                           <>
                             <Copy className="w-4 h-4 shrink-0" />
-                            <span>Salin Semua Skrip</span>
+                            <span>
+                              {selectedPlatformFilter === 'ALL'
+                                ? 'Salin Semua Skrip'
+                                : `Salin Semua (${selectedPlatformFilter})`}
+                            </span>
                           </>
                         )}
                       </button>
@@ -1044,37 +1325,78 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Target Audience iOS Segmented Filter (when > 1 target in Kartu Target view) */}
-                  {workspaceTab === 'cards' && targetCampaigns.length > 1 && (
-                    <div className="flex items-center gap-1 p-1 bg-slate-900/5 backdrop-blur-md rounded-2xl border border-white/70 overflow-x-auto">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAudienceFilter('ALL')}
-                        className={`px-3.5 min-h-[40px] text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                          selectedAudienceFilter === 'ALL'
-                            ? 'bg-white text-slate-900 shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        Semua Target
-                      </button>
-                      {targetCampaigns.map((target, idx) => {
-                        const active = selectedAudienceFilter === target.target_audience;
-                        return (
-                          <button
-                            key={`${target.target_audience}-${idx}`}
-                            type="button"
-                            onClick={() => setSelectedAudienceFilter(target.target_audience)}
-                            className={`px-3.5 min-h-[40px] text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                              active
-                                ? 'bg-white text-slate-900 shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {target.target_audience}
-                          </button>
-                        );
-                      })}
+                  {/* Workspace Filters: Platform Media Sosial & Target Audiens */}
+                  {workspaceTab === 'cards' && (
+                    <div className="flex flex-col gap-2.5">
+                      {/* Filter Baris 1: Platform Media Sosial (TikTok, Shopee, Reels, Shorts) */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-1.5 sm:p-2 bg-slate-900/5 backdrop-blur-md rounded-2xl border border-white/70">
+                        <div className="flex items-center gap-1.5 px-2 text-xs font-bold text-slate-700 shrink-0">
+                          <Share2 className="w-3.5 h-3.5 text-rose-600" />
+                          <span>Filter Platform:</span>
+                        </div>
+                        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0" role="tablist">
+                          {PLATFORM_FILTER_OPTIONS.map((pf) => {
+                            const active = selectedPlatformFilter === pf.id;
+                            return (
+                              <button
+                                key={pf.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => setSelectedPlatformFilter(pf.id)}
+                                className={`px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
+                                  active
+                                    ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 font-bold'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                                }`}
+                              >
+                                <span className={`w-2 h-2 rounded-full ${pf.dotColor} shrink-0`} />
+                                <span>{pf.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Filter Baris 2: Target Audience iOS Segmented Filter (when > 1 target) */}
+                      {targetCampaigns.length > 1 && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-1.5 sm:p-2 bg-slate-900/5 backdrop-blur-md rounded-2xl border border-white/70">
+                          <div className="flex items-center gap-1.5 px-2 text-xs font-bold text-slate-700 shrink-0">
+                            <Users className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Target Pembeli:</span>
+                          </div>
+                          <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAudienceFilter('ALL')}
+                              className={`px-3.5 py-1.5 min-h-[38px] text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
+                                selectedAudienceFilter === 'ALL'
+                                  ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 font-bold'
+                                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                              }`}
+                            >
+                              Semua Target ({targetCampaigns.length})
+                            </button>
+                            {targetCampaigns.map((target, idx) => {
+                              const active = selectedAudienceFilter === target.target_audience;
+                              return (
+                                <button
+                                  key={`${target.target_audience}-${idx}`}
+                                  type="button"
+                                  onClick={() => setSelectedAudienceFilter(target.target_audience)}
+                                  className={`px-3.5 py-1.5 min-h-[38px] text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
+                                    active
+                                      ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/10 font-bold'
+                                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                                  }`}
+                                >
+                                  {target.target_audience}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1088,8 +1410,10 @@ export default function App() {
                           allCampaigns={targetCampaigns}
                           isRegenerating={regeneratingIndex === idx}
                           onRegenerate={handleRegeneratePersona}
-                          onOpenTeleprompter={setTeleprompterCampaign}
+                          onOpenTeleprompter={handleOpenTeleprompter}
                           onApplyHookToScript={handleApplyHookToScript}
+                          platformFilter={selectedPlatformFilter}
+                          isPro={isPaidActive}
                         />
                       ))}
                     </div>
@@ -1151,9 +1475,47 @@ export default function App() {
       </nav>
 
       <TeleprompterModal
-        campaign={teleprompterCampaign}
+        campaign={isPaidActive ? teleprompterCampaign : null}
         onClose={() => setTeleprompterCampaign(null)}
       />
+
+      {historyLoadedToast && !proGateToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 z-50 max-w-md mx-auto sm:mx-0 bg-emerald-50/95 backdrop-blur-2xl border border-emerald-200/90 rounded-2xl px-4 py-3 shadow-[0_14px_40px_rgba(15,23,42,0.14)] flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-emerald-950"
+        >
+          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span className="leading-snug flex-1 min-w-0 break-words">{historyLoadedToast}</span>
+          <button
+            type="button"
+            onClick={() => setHistoryLoadedToast(null)}
+            aria-label="Tutup notifikasi riwayat"
+            className="p-0.5 text-emerald-700 hover:text-emerald-950 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {proGateToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 z-[60] max-w-md mx-auto sm:mx-0 bg-amber-50/95 backdrop-blur-2xl border border-amber-300/90 rounded-2xl px-4 py-3 shadow-[0_14px_40px_rgba(15,23,42,0.2)] flex items-start gap-2.5 text-xs sm:text-sm font-semibold text-amber-950"
+        >
+          <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <span className="leading-snug flex-1">{proGateToast}</span>
+          <button
+            type="button"
+            onClick={() => setProGateToast(null)}
+            aria-label="Tutup notifikasi"
+            className="p-0.5 text-amber-700 hover:text-amber-950 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <AuthModal
         isOpen={showAuthModal}
@@ -1163,6 +1525,7 @@ export default function App() {
       <UpgradeModal
         isOpen={showUpgradeModal}
         siteContent={siteContent}
+        userEmail={session?.user?.email ?? null}
         initialPlan={upgradeInitialPlan}
         reasonQuotaExhausted={upgradeReasonQuota}
         onClose={() => setShowUpgradeModal(false)}

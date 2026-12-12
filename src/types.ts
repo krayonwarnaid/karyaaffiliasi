@@ -5,6 +5,8 @@ export type PlatformFocus =
   | 'Instagram Reels'
   | 'YouTube Shorts';
 
+export type PlatformFilter = 'ALL' | 'TikTok' | 'Shopee' | 'Reels' | 'Shorts';
+
 export interface PersonaOption {
   id: string;
   name: string;
@@ -63,6 +65,7 @@ export interface SavedCampaign {
   productDetails: string;
   platformFocus: PlatformFocus;
   result: GeneratedCampaignOutput;
+  userEmail?: string | null;
 }
 
 export interface GenerateCampaignRequest {
@@ -101,6 +104,11 @@ export interface AccountStatus {
 export interface SiteContentFeatureItem {
   title: string;
   description: string;
+}
+
+export interface SiteContentFaqItem {
+  question: string;
+  answer: string;
 }
 
 export interface SiteContent {
@@ -154,5 +162,6 @@ export interface SiteContent {
   plan_30_features?: string[];
   winme_link_15?: string;
   winme_link_30?: string;
+  faqs?: SiteContentFaqItem[];
 }
 
